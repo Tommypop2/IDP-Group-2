@@ -8,7 +8,7 @@ class LineSensors:
         # Pin order matches the sensor positions, from left to right.
         self.sensors = []
         for pin in pins:
-            sensor = Pin(pin, Pin.IN) if pin != -1 else None
+            sensor = Pin(pin, Pin.IN)
             self.sensors.append(sensor)
 
     def read(self):
@@ -16,7 +16,7 @@ class LineSensors:
         # Example: [0, 1, 1, 0] means the two middle sensors see white.
         values = []
         for sensor in self.sensors:
-            value = sensor.value() if sensor is not None else 0
+            value = sensor.value()
             values.append(value)
         return values
 

@@ -10,12 +10,11 @@ RIGHT_DIR = 7
 RIGHT_PWM = 6
 
 # Sensor order: left to right. Physical pins 32 and 34 are GPIO27 and GPIO28.
-# -1 disables a sensor and returns black (0) during this test.
-IR_PINS = [-1, 27, 28, -1]
+IR_PINS = [26, 27, 28, 22]
 
 # Base driving speed and proportional steering gain (will adjust)
 BASE_SPEED = 35
-PROPORTIONAL_GAIN = 8
+PROPORTIONAL_GAIN = 12
 
 # PWM speed percentage used for turning(will adjust)
 TURN_SPEED = 30
