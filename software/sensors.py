@@ -1,25 +1,22 @@
-"""Interfaces for line trackers, Hall sensor, ToF sensor, and IR receiver."""
+"""Read four digital IR line sensors: white = 1, black = 0."""
 
-from machine import Pin, ADC, I2C
-from config import PINS, LINE_THRESHOLDS
+from machine import Pin
 
 
-class Sensors:
-    def __init__(self):
-        pass
+class LineSensors:
+    def __init__(self, pins):
+        # Pin order matches the sensor positions, from left to right.
+        self.sensors = []
+        for pin in pins:
+            sensor = Pin(pin, Pin.IN)
+            self.sensors.append(sensor)
 
-    def read_line(self):
-        """Return the four calibrated line-sensor readings."""
-        pass
+    def read(self):
+        # Read a 0 or 1 from each sensor and return all four values.
+        # Example: [0, 1, 1, 0] means the two middle sensors see white.
+        values = []
+        for sensor in self.sensors:
+            value = sensor.value()
+            values.append(value)
+        return values
 
-    def read_magnetic_pole(self):
-        pass
-
-    def read_distance(self):
-        pass
-
-    def read_traffic_ir(self):
-        pass
-
-    def start_pressed(self):
-        pass

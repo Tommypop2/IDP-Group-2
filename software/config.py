@@ -1,22 +1,37 @@
-"""Central GPIO assignments, hardware constants, and control parameters."""
+"""Robot configuration: GPIO assignments and parameters to calibrate."""
 
-# Confirm every pin from the PicoBot wiring diagram before filling this in.
-PINS = {}
+# Replace each x with a real GPIO number once the wiring is confirmed
+x = None
 
-# Calibrate these values on the physical AGV and the actual course.
-LINE_THRESHOLDS = {}
-MOTOR_SETTINGS = {}
-SAFETY_LIMITS = {}
+# Pin for 2 motors()
+LEFT_DIR = x
+LEFT_PWM = x
+RIGHT_DIR = x
+RIGHT_PWM = x
 
-TASK_STATES = (
-    "IDLE",
-    "SELECT_PICKUP",
-    "GO_TO_PICKUP",
-    "PICKUP",
-    "IDENTIFY",
-    "GO_TO_DEPOT",
-    "DROP",
-    "RETURN_HOME",
-    "FINISHED",
-    "ERROR",
-)
+# 4 IR sensors' pin left to right
+IR_PINS = [x, x, x, x]
+
+# Base driving speed and proportional steering gain (will adjust)
+BASE_SPEED = 35
+PROPORTIONAL_GAIN = 8
+
+# PWM speed percentage used for turning(will adjust)
+TURN_SPEED = 30
+
+# move forword to mske sure the prototype is at the centre of turning
+JUNCTION_CENTER_MS = 200
+
+# Ignore repeated readings from the same junction for a short period
+JUNCTION_COOLDOWN_MS = 350
+
+# Maximum search time before considering out of the line, preventing infinte loop
+SEARCH_TIMEOUT_MS = 2000
+
+# A 180 turn is timed(will change depending on testing)
+UTURN_MS = 1000
+
+# Simulate pickup and unloading (will be removed later)
+PICKUP_PAUSE_MS = 2000
+UNLOAD_PAUSE_MS = 2000
+

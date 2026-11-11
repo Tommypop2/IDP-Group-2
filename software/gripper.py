@@ -1,7 +1,7 @@
 """Package pickup and release mechanism interfaces."""
 
 from machine import Pin, PWM
-from config import PINS, SAFETY_LIMITS
+from config import PINS
 
 
 class Gripper:
