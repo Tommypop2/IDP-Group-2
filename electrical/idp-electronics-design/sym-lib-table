@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "IDP") (type "KiCad") (uri "/home/thomas/Downloads/IDP sample Lib/IDP.kicad_sym") (options "") (descr ""))
+)
