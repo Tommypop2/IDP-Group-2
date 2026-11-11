@@ -12,9 +12,7 @@ from config import (
 
 
 class Navigator:
-    # Each task state has its own sequence of junction actions.
-    # For GO_TO_PICKUP: turn left at junction 1, go straight at 2 and 3,
-    # then turn left at junction 4.
+    # hard coding (need to change for the final design)
     ROUTES = {
         "GO_TO_PICKUP": ("LEFT", "STRAIGHT", "STRAIGHT", "LEFT"),
         "GO_TO_DEPOT": ("RIGHT", "RIGHT"),
@@ -26,25 +24,25 @@ class Navigator:
         self.follower = line_follower
         self.left_motor = line_follower.left_motor
         self.right_motor = line_follower.right_motor
-        self.route = None  # Current task, for example GO_TO_PICKUP.
+        self.route = None  # Current task(state)
         self.mode = "SEEKING"  # Current movement phase, e.g. FOLLOWING or TURNING.
 
     def set_route(self, task_state):
         # Start counting junctions from zero whenever a new task begins.
         self.route = task_state
-        self.junction_index = 0  # Index of the next action in ROUTES.
-        self.junction_samples = 0  # Consecutive readings that look like a junction.
-        self.blank_samples = 0  # Consecutive readings with all sensors on black.
-        self.junction_armed = False  # Whether a new junction may be counted.
+        self.junction_index = 0  # Index of the next action in ROUTES
+        self.junction_samples = 0  # Consecutive readings that look like a junction, prevent wrong decision
+        self.blank_samples = 0  # Consecutive readings with all sensors on black
+        self.junction_armed = False  # Whether it is a new junction, prevent identify the same junction multiple times
         self.mode = "SEEKING"
         self.mode_started = ticks_ms()
-        self.pending_action = None  # LEFT, RIGHT, STRAIGHT, or STOP.
-        self.left_old_line = False  # Whether the turn has left the original line.
-        self.centred_samples = 0  # Consecutive centred readings after a turn.
-        self.last_junction_ms = ticks_ms()
+        self.pending_action = None  # LEFT, RIGHT, STRAIGHT, or STOP
+        self.left_old_line = False  # To make sure that after turning, the middle 2 sensors detect the white line
+        self.centred_samples = 0  # To make sure that after turning, consecutive middle 2 white readings are detected, prevent false decision
+        self.last_junction_ms = ticks_ms() #reading the time from detected a junction to the new junction detected, prevent same junction detects multiple times
 
     def forward(self, speed=BASE_SPEED):
-        # Drive both wheels forward at the same speed.
+        # Drive both motors at the same speed
         self.left_motor.Forward(speed)
         self.right_motor.Forward(speed)
 
@@ -52,23 +50,20 @@ class Navigator:
         self.follower.stop()
 
     def uturn(self):
-        # Pivot through approximately 180 degrees using opposite wheel directions.
-        # Without encoders, the turn duration must be calibrated on the chassis.
-        try:
-            self.follower.turn_left(TURN_SPEED)
-            sleep_ms(UTURN_MS)
-        finally:
-            self.stop()
+        # 180 turn
+        self.follower.turn_left(TURN_SPEED)
+        sleep_ms(UTURN_MS)
+        self.stop()
 
     def update(self):
-        # Read the four sensors once per update.
-        # values[0] is the leftmost sensor; values[3] is the rightmost.
-        # White = 1, black = 0.
+        # Read the 4 sensors once per update.
+        # values[0] is the leftmost sensor; values[3] is the rightmost. 0-3, left to right
+        # White = 1, black = 0
         values = self.sensors.read()
         count = sum(values)
         now = ticks_ms()
 
-        # 1. SEEKING: after starting or a U-turn, move forward to find the line.
+        # 1. SEEKING: after starting or a U-turn, move forward to find the line
         if self.mode == "SEEKING":
             if 0 < count <= 2 and (values[1] or values[2]):
                 self.mode = "FOLLOWING"
@@ -76,17 +71,19 @@ class Navigator:
                 self.follower.update(values)
                 return "MOVING"
 
+            # if time is longer than time_out, then it is lost
             if ticks_diff(now, self.mode_started) >= SEARCH_TIMEOUT_MS:
                 self.stop()
                 return "LOST"
-
+            
+            #when it is not lost(time out), moving at 25% of duty cycle trying to find a line
             self.forward(25)
             return "MOVING"
 
         # 2. CENTERING: the sensors detect a junction before the wheel axle
         # reaches its centre. Move forward briefly before turning.
         if self.mode == "CENTERING":
-            self.forward()
+            self.forward(35)
             if ticks_diff(now, self.mode_started) < JUNCTION_CENTER_MS:
                 return "MOVING"
 
@@ -116,13 +113,12 @@ class Navigator:
             else:
                 self.follower.turn_right(TURN_SPEED)
 
-            # First confirm that both middle sensors have left the old line.
-            # Otherwise the turn might finish immediately on its starting line.
+            # First confirm that both middle sensors have left the old line (middle 2 balck) 
             if values[1] == 0 and values[2] == 0:
                 self.left_old_line = True
 
-            # After leaving the old line, look for white under the middle sensors.
-            # Require three consecutive centred readings to reject brief noise.
+            # After leaving the old line, look for white under the middle sensors
+            # Require 3 consecutive centred readings to reject brief noise
             if self.left_old_line and (values[1] or values[2]):
                 if values[0] == 0 and values[3] == 0:
                     self.centred_samples += 1
@@ -143,6 +139,8 @@ class Navigator:
                 return "TURN_FAILED"
             return "MOVING"
 
+        
+#小心bug——————————————————————————————————————————————————————————————————————————————————
         # 4. CROSSING: drive clear of the junction after turning or going straight.
         if self.mode == "CROSSING":
             self.forward()
@@ -153,11 +151,10 @@ class Navigator:
                 self.junction_armed = False
                 self.last_junction_ms = now
                 return "MOVING"
-
-            if ticks_diff(now, self.mode_started) >= SEARCH_TIMEOUT_MS:
-                self.stop()
-                return "LOST"
             return "MOVING"
+#小心bug——————————————————————————————————————————————————————————————————————
+
+
 
         # 5. ARRIVED: the target has been reached; keep both motors stopped.
         if self.mode == "ARRIVED":
