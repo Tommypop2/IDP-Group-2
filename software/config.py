@@ -16,10 +16,10 @@ IR_PINS = [26, 27, 28, 22]
 BASE_SPEED = 35
 PROPORTIONAL_GAIN = 12
 
-# PWM speed percentage used for turning(will adjust)
+# PWM percentage for the separate timed U-turn.
 TURN_SPEED = 30
 
-# move forword to mske sure the prototype is at the centre of turning
+# Forward entry time for STRAIGHT and STOP. Arc turns use ARC_ENTRY_MS.
 JUNCTION_CENTER_MS = 200
 
 # Ignore repeated readings from the same junction for a short period
@@ -27,6 +27,35 @@ JUNCTION_COOLDOWN_MS = 350
 
 # Maximum search time before considering out of the line, preventing infinte loop
 SEARCH_TIMEOUT_MS = 2000
+
+# Confirm observations without assuming that every update takes exactly 20 ms.
+JUNCTION_CONFIRM_SAMPLES = 2
+LINE_CONFIRM_MS = 60
+LOST_CONFIRM_MS = 80
+MAX_SAMPLE_GAP_MS = 100
+STRAIGHT_CROSS_TIMEOUT_MS = 2000
+
+# Forward arc commands: (left PWM %, right PWM %).
+# Trials 2026-11-12: LEFT passed with 120 ms alignment; RIGHT passed with 60 ms.
+# Both followed the target line for 1 s. Retest LEFT with the shared 60 ms value.
+# This is a PWM command ratio, not a measured wheel-speed ratio.
+ARC_LEFT_DRIVE = (20.79, 90)
+ARC_RIGHT_DRIVE = (90, 20.79)
+ARC_ENTRY_MS = 0
+ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
+ARC_LEAVE_MS = 20
+ARC_CAPTURE_MS = 20
+ARC_ALIGN_MS = 60
+ARC_RECOVER_MS = 100  # Tolerate brief invalid readings before low-speed recovery.
+ARC_TIMEOUT_MS = 5000  # Includes departure, capture, alignment and all retries.
+
+# Initial low-speed alignment settings; calibrate on the actual chassis.
+# Both outputs are forward. A positive PWM does not guarantee wheel movement.
+ARC_ALIGN_LEFT_PWM = 30
+ARC_ALIGN_RIGHT_PWM = 30
+ARC_ALIGN_STEP = 8
+ARC_MIN_PWM = 1
+TURN_DEBUG = True  # State/event logs only; do not print every sensor sample.
 
 # A 180 turn is timed(will change depending on testing)
 UTURN_MS = 1000

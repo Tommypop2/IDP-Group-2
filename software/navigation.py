@@ -1,212 +1,372 @@
-"""Execute a fixed sequence of junction actions for each task state.
-
-Line Test route: Start -> Rack B1L -> Loading Area 4 -> Start.
-Start on the bottom white line, with the robot facing right on the map.
-"""
+"""Execute the existing route using confirmed sensor events and forward arcs."""
 
 from utime import ticks_ms, ticks_diff, sleep_ms
-from config import (
-    BASE_SPEED, TURN_SPEED, JUNCTION_CENTER_MS,
-    JUNCTION_COOLDOWN_MS, SEARCH_TIMEOUT_MS, UTURN_MS,
-)
+import config as cfg
 
 
 class Navigator:
-    # hard coding (need to change for the final design)
+    # Route instructions are unchanged. Sensor count does not choose direction.
     ROUTES = {
         "GO_TO_PICKUP": ("LEFT", "STRAIGHT", "STRAIGHT", "LEFT"),
         "GO_TO_DEPOT": ("RIGHT", "RIGHT"),
         "RETURN_HOME": ("RIGHT", "STRAIGHT", "RIGHT", "STOP"),
     }
+    LINE_PATTERNS = ("1000", "1100", "0100", "0110", "0010", "0011", "0001")
+    MIDDLE_PATTERNS = ("0100", "0110", "0010")
 
     def __init__(self, sensors, line_follower):
         self.sensors = sensors
         self.follower = line_follower
         self.left_motor = line_follower.left_motor
         self.right_motor = line_follower.right_motor
-        self.route = None  # Current task(state)
-        self.mode = "SEEKING"  # Current movement phase, e.g. FOLLOWING or TURNING.
+        self.route = None
+        self.mode = "SEEKING"
+        self.last_drive = (0, 0)
+        self.fault_result = None
+        self.turn_started = None
+        self.pending_action = None
+        self.left_old_line = False
 
     def set_route(self, task_state):
-        # Start counting junctions from zero whenever a new task begins.
+        self.stop()
+        if task_state not in self.ROUTES:
+            raise ValueError("Unknown route: " + str(task_state))
         self.route = task_state
-        self.junction_index = 0  # Index of the next action in ROUTES
-        self.junction_samples = 0  # Consecutive readings that look like a junction, prevent wrong decision
-        self.blank_samples = 0  # Consecutive readings with all sensors on black
-        self.junction_armed = False  # Whether it is a new junction, prevent identify the same junction multiple times
+        self.junction_index = 0
+        self.blank_samples = 0
+        self.junction_armed = False
+        self.exit_confirmed = False
         self.mode = "SEEKING"
         self.mode_started = ticks_ms()
-        self.pending_action = None  # LEFT, RIGHT, STRAIGHT, or STOP
-        self.left_old_line = False  # To make sure that after turning, the middle 2 sensors detect the white line
-        self.centred_samples = 0  # To make sure that after turning, consecutive middle 2 white readings are detected, prevent false decision
-        self.last_junction_ms = ticks_ms() #reading the time from detected a junction to the new junction detected, prevent same junction detects multiple times
+        self.last_junction_ms = self.mode_started
+        self.pending_action = None
+        self.left_old_line = False
+        self.turn_started = None
+        self.last_update = None
+        self.fault_result = None
+        self.recovering = False
+        self.last_line_side = 0
+        self._clear_candidates()
 
-    def forward(self, speed=BASE_SPEED):
-        # Drive both motors at the same speed
-        self.left_motor.Forward(speed)
-        self.right_motor.Forward(speed)
+    def _clear_candidates(self):
+        # Confirmed events and the total turn clock survive a sampling gap.
+        self.line_since = None
+        self.leave_since = None
+        self.capture_since = None
+        self.align_since = None
+        self.invalid_since = None
+        self.lost_since = None
+        self.exit_since = None
+        self.junction_samples = 0
+        self.blank_samples = 0
+
+    def _drive(self, left, right):
+        left = max(0, min(100, left))
+        right = max(0, min(100, right))
+        self.left_motor.Forward(left)
+        self.right_motor.Forward(right)
+        self.last_drive = (left, right)
+
+    def forward(self, speed=cfg.BASE_SPEED):
+        self._drive(speed, speed)
 
     def stop(self):
         self.follower.stop()
+        self.last_drive = (0, 0)
 
     def uturn(self):
-        # 180 turn
-        self.follower.turn_left(TURN_SPEED)
-        sleep_ms(UTURN_MS)
+        # The separate timed U-turn is unchanged by the arc implementation.
+        self.follower.turn_left(cfg.TURN_SPEED)
+        sleep_ms(cfg.UTURN_MS)
         self.stop()
 
+    def _log(self, event, now, bits):
+        if cfg.TURN_DEBUG:
+            elapsed = ticks_diff(now, self.turn_started) if self.turn_started is not None else 0
+            print("NAV", now, event, "mode", self.mode, "bits", bits,
+                  "action", self.pending_action, "turn_ms", elapsed,
+                  "left_old", self.left_old_line, "drive", self.last_drive)
+
+    def _fail(self, result, reason, now, bits):
+        self.stop()
+        self.fault_result = result
+        self._log(reason, now, bits)
+        return result
+
+    def _arc_drive(self):
+        drive = cfg.ARC_LEFT_DRIVE if self.pending_action == "LEFT" else cfg.ARC_RIGHT_DRIVE
+        self._drive(drive[0], drive[1])
+
+    def _align_drive(self, side):
+        # Negative side means line on the left. Both commands remain forward.
+        correction = cfg.ARC_ALIGN_STEP * side
+        self._drive(max(cfg.ARC_MIN_PWM, cfg.ARC_ALIGN_LEFT_PWM + correction),
+                    max(cfg.ARC_MIN_PWM, cfg.ARC_ALIGN_RIGHT_PWM - correction))
+
+    def _start_turn(self, now, bits):
+        self.mode = "TURNING"
+        self.mode_started = now
+        self.turn_started = now
+        self.left_old_line = False
+        self.recovering = False
+        self.last_line_side = 0
+        self._clear_candidates()
+        self._arc_drive()
+        self._log("arc_started", now, bits)
+
+    def _resume_following(self, now, values):
+        self.mode = "FOLLOWING"
+        self.mode_started = now
+        self.turn_started = None
+        self.junction_armed = False
+        # Stable middle-line observations in CROSSING have confirmed exit.
+        self.exit_confirmed = True
+        self.last_junction_ms = now
+        self.pending_action = None
+        self._clear_candidates()
+        self.follower.update(values)
+        return "MOVING"
+
     def update(self):
-        # Read the 4 sensors once per update.
-        # values[0] is the leftmost sensor; values[3] is the rightmost. 0-3, left to right
-        # White = 1, black = 0
+        if self.fault_result is not None:
+            self.stop()
+            return self.fault_result
+
+        # Read once per update; every decision uses this same observation.
         values = self.sensors.read()
-        count = sum(values)
         now = ticks_ms()
+        if len(values) != 4 or any(value not in (0, 1) for value in values):
+            return self._fail("LOST", "invalid_sensor_input", now, str(values))
+        bits = "".join(str(value) for value in values)
+        count = sum(values)
+        if self.route not in self.ROUTES:
+            return self._fail("LOST", "route_not_set", now, bits)
+        if self.mode not in ("SEEKING", "FOLLOWING", "CENTERING", "TURNING", "CROSSING", "ARRIVED"):
+            return self._fail("LOST", "invalid_mode", now, bits)
 
-        # 1. SEEKING: after starting or a U-turn, move forward to find the line
+        if self.last_update is not None and ticks_diff(now, self.last_update) > cfg.MAX_SAMPLE_GAP_MS:
+            self._clear_candidates()
+        self.last_update = now
+
+        # Check the original deadline before success checks or motor commands.
+        if self.mode in ("TURNING", "CROSSING") and self.pending_action in ("LEFT", "RIGHT"):
+            if self.turn_started is None:
+                return self._fail("TURN_FAILED", "missing_turn_clock", now, bits)
+            if ticks_diff(now, self.turn_started) >= cfg.ARC_TIMEOUT_MS:
+                return self._fail("TURN_FAILED", "arc_timeout", now, bits)
+
         if self.mode == "SEEKING":
-            if 0 < count <= 2 and (values[1] or values[2]):
-                self.mode = "FOLLOWING"
-                self.junction_armed = True
-                self.follower.update(values)
-                return "MOVING"
-
-            # if time is longer than time_out, then it is lost
-            if ticks_diff(now, self.mode_started) >= SEARCH_TIMEOUT_MS:
-                self.stop()
-                return "LOST"
-            
-            #when it is not lost(time out), moving at 25% of duty cycle trying to find a line
+            if ticks_diff(now, self.mode_started) >= cfg.SEARCH_TIMEOUT_MS:
+                return self._fail("LOST", "seek_timeout", now, bits)
+            if bits in self.MIDDLE_PATTERNS:
+                if self.line_since is None:
+                    self.line_since = now
+                if ticks_diff(now, self.line_since) >= cfg.LINE_CONFIRM_MS:
+                    self.mode = "FOLLOWING"
+                    self.junction_armed = True
+                    self.exit_confirmed = True
+                    self.line_since = None
+                    self.follower.update(values)
+                    return "MOVING"
+            else:
+                self.line_since = None
             self.forward(25)
             return "MOVING"
 
-        # 2. CENTERING: the sensors detect a junction before the wheel axle
-        # reaches its centre. Move forward briefly before turning.
         if self.mode == "CENTERING":
-            self.forward(35)
-            if ticks_diff(now, self.mode_started) < JUNCTION_CENTER_MS:
+            if self.pending_action not in ("LEFT", "RIGHT", "STRAIGHT", "STOP"):
+                return self._fail("LOST", "invalid_action", now, bits)
+            entry_ms = cfg.ARC_ENTRY_MS if self.pending_action in ("LEFT", "RIGHT") else cfg.JUNCTION_CENTER_MS
+            if ticks_diff(now, self.mode_started) < entry_ms:
+                self.forward()
                 return "MOVING"
-
-            # STOP is the final action when returning to the starting box.
             if self.pending_action == "STOP":
                 self.stop()
                 self.mode = "ARRIVED"
                 return "ARRIVED"
-
-            # STRAIGHT: cross the junction without turning.
             if self.pending_action == "STRAIGHT":
                 self.mode = "CROSSING"
                 self.mode_started = now
+                self.line_since = None
+                self.forward()
                 return "MOVING"
-
-            # LEFT or RIGHT: start rotating and look for the new line.
-            self.mode = "TURNING"
-            self.mode_started = now
-            self.left_old_line = False
-            self.centred_samples = 0
+            self._start_turn(now, bits)
             return "MOVING"
 
-        # 3. TURNING: pivot in place without using the normal LOST check.
         if self.mode == "TURNING":
-            if self.pending_action == "LEFT":
-                self.follower.turn_left(TURN_SPEED)
+            if self.pending_action not in ("LEFT", "RIGHT"):
+                return self._fail("TURN_FAILED", "invalid_turn_action", now, bits)
+            if self.recovering:
+                # Do not repeat a fast left arc after an overshoot to the right.
+                side = self.last_line_side
+                if side == 0:
+                    side = -1 if self.pending_action == "LEFT" else 1
+                self._align_drive(side)
             else:
-                self.follower.turn_right(TURN_SPEED)
+                self._arc_drive()
 
-            # First confirm that both middle sensors have left the old line (middle 2 balck) 
-            if values[1] == 0 and values[2] == 0:
-                self.left_old_line = True
-
-            # After leaving the old line, look for white under the middle sensors
-            # Require 3 consecutive centred readings to reject brief noise
-            if self.left_old_line and (values[1] or values[2]):
-                if values[0] == 0 and values[3] == 0:
-                    self.centred_samples += 1
+            if not self.left_old_line:
+                departure = ("0000", "1000") if self.pending_action == "LEFT" else ("0000", "0001")
+                if bits in departure:
+                    if self.leave_since is None:
+                        self.leave_since = now
+                    if ticks_diff(now, self.leave_since) >= cfg.ARC_LEAVE_MS:
+                        self.left_old_line = True
+                        self.leave_since = None
+                        self._log("departure_confirmed", now, bits)
                 else:
-                    self.centred_samples = 0
+                    self.leave_since = None
+                # One observation cannot confirm both departure and capture.
+                return "MOVING"
+
+            if ticks_diff(now, self.turn_started) < cfg.ARC_MIN_MS:
+                self.capture_since = None
+                return "MOVING"
+            if self.recovering:
+                capture = ("1100", "0100", "0110", "0010", "0011")
+            elif self.pending_action == "LEFT":
+                capture = ("1100", "0100", "0110", "0010")
             else:
-                self.centred_samples = 0
-
-            if self.centred_samples >= 3:
-                self.stop()
-                self.mode = "CROSSING"
-                self.mode_started = now
-                return "MOVING"
-
-            # Stop if no new line is found before the search timeout.
-            if ticks_diff(now, self.mode_started) >= SEARCH_TIMEOUT_MS:
-                self.stop()
-                return "TURN_FAILED"
+                capture = ("0011", "0010", "0110", "0100")
+            if bits in capture:
+                if self.capture_since is None:
+                    self.capture_since = now
+                if ticks_diff(now, self.capture_since) >= cfg.ARC_CAPTURE_MS:
+                    self.mode = "CROSSING"
+                    self.mode_started = now
+                    self.capture_since = None
+                    self.align_since = None
+                    self.invalid_since = None
+                    # Apply low drive now, not one fast-arc update later.
+                    side = {"1100": -2, "0100": -1, "0110": 0, "0010": 1, "0011": 2}[bits]
+                    if side:
+                        self.last_line_side = side
+                    self._align_drive(side)
+                    self._log("line_captured", now, bits)
+            else:
+                self.capture_since = None
             return "MOVING"
 
-        
-#小心bug——————————————————————————————————————————————————————————————————————————————————
-        # 4. CROSSING: drive clear of the junction after turning or going straight.
         if self.mode == "CROSSING":
-            self.forward()
-
-            # Resume line following when a normal centred line is detected.
-            if 0 < count <= 2 and (values[1] or values[2]):
-                self.mode = "FOLLOWING"
-                self.junction_armed = False
-                self.last_junction_ms = now
+            if self.pending_action == "STRAIGHT":
+                if ticks_diff(now, self.mode_started) >= cfg.STRAIGHT_CROSS_TIMEOUT_MS:
+                    return self._fail("LOST", "straight_cross_timeout", now, bits)
+                if bits in self.MIDDLE_PATTERNS:
+                    if self.line_since is None:
+                        self.line_since = now
+                    if ticks_diff(now, self.line_since) >= cfg.LINE_CONFIRM_MS:
+                        return self._resume_following(now, values)
+                else:
+                    self.line_since = None
+                self.forward()
                 return "MOVING"
+
+            if self.pending_action not in ("LEFT", "RIGHT"):
+                return self._fail("TURN_FAILED", "invalid_cross_action", now, bits)
+            if bits not in self.LINE_PATTERNS:
+                self.align_since = None
+                if self.invalid_since is None:
+                    self.invalid_since = now
+                if ticks_diff(now, self.invalid_since) >= cfg.ARC_RECOVER_MS:
+                    self.mode = "TURNING"
+                    self.recovering = True
+                    self.capture_since = None
+                    self.invalid_since = None
+                    side = self.last_line_side
+                    if side == 0:
+                        side = -1 if self.pending_action == "LEFT" else 1
+                    self._align_drive(side)
+                    self._log("recover_line", now, bits)
+                # A short disturbance holds only the previous LOW-speed command.
+                return "MOVING"
+
+            self.invalid_since = None
+            side = {"1000": -2, "1100": -2, "0100": -1, "0110": 0,
+                    "0010": 1, "0011": 2, "0001": 2}[bits]
+            if side:
+                self.last_line_side = side
+            self._align_drive(side)
+            if bits == "0110":
+                if self.align_since is None:
+                    self.align_since = now
+                if ticks_diff(now, self.align_since) >= cfg.ARC_ALIGN_MS:
+                    self._log("alignment_confirmed", now, bits)
+                    return self._resume_following(now, values)
+            else:
+                self.align_since = None
             return "MOVING"
-#小心bug——————————————————————————————————————————————————————————————————————
 
-
-
-        # 5. ARRIVED: the target has been reached; keep both motors stopped.
         if self.mode == "ARRIVED":
             self.stop()
             return "ARRIVED"
 
-        # 6. FOLLOWING: follow the line or recognise the next junction.
+        # FOLLOWING: check cooldown eligibility even on a junction observation.
+        if not self.junction_armed:
+            if not self.exit_confirmed:
+                if bits in self.MIDDLE_PATTERNS:
+                    if self.exit_since is None:
+                        self.exit_since = now
+                    if ticks_diff(now, self.exit_since) >= cfg.LINE_CONFIRM_MS:
+                        self.exit_confirmed = True
+                else:
+                    self.exit_since = None
+            if self.exit_confirmed and ticks_diff(now, self.last_junction_ms) >= cfg.JUNCTION_COOLDOWN_MS:
+                self.junction_armed = True
+                self.junction_samples = 0
+
+        if count < 3:
+            self.junction_samples = 0
         if count == 0:
-            # Require five all-black readings to avoid reacting to one noisy sample.
             self.blank_samples += 1
+            self.invalid_since = None
             self.stop()
-            if self.blank_samples >= 5:
+            if self.lost_since is None:
+                self.lost_since = now
+            if ticks_diff(now, self.lost_since) >= cfg.LOST_CONFIRM_MS:
                 actions_done = self.junction_index == len(self.ROUTES[self.route])
-                # An all-black reading at the end of a rack/loading spur means arrival.
+                # Existing docking convention retained; not a verified dock marker.
                 if actions_done and self.route != "RETURN_HOME":
                     self.mode = "ARRIVED"
                     return "ARRIVED"
-                return "LOST"
+                return self._fail("LOST", "following_line_lost", now, bits)
             return "MOVING"
 
         self.blank_samples = 0
-
-        # Three or more white sensors may indicate a T-junction or crossroads.
+        self.lost_since = None
         if count >= 3:
-            # Drive across the junction instead of calling LineFollower.update(),
-            # which would stop the motors and return JUNCTION.
-            self.forward()
-            self.junction_samples += 1
-
-            # Count a junction only after two readings and when detection is armed.
-            if self.junction_armed and self.junction_samples >= 2:
-                actions = self.ROUTES[self.route]
-                if self.junction_index >= len(actions):
-                    self.stop()
-                    return "UNEXPECTED_JUNCTION"
-
-                self.pending_action = actions[self.junction_index]
-                print(self.route, "junction", self.junction_index + 1,
-                      "->", self.pending_action)
-
-                # The next junction will use the following route instruction.
-                self.junction_index += 1
-                self.junction_armed = False
+            self.invalid_since = None
+            if self.junction_armed:
+                self.junction_samples += 1
+                if self.junction_samples >= cfg.JUNCTION_CONFIRM_SAMPLES:
+                    actions = self.ROUTES[self.route]
+                    if self.junction_index >= len(actions):
+                        return self._fail("UNEXPECTED_JUNCTION", "route_exhausted", now, bits)
+                    action = actions[self.junction_index]
+                    if action not in ("LEFT", "RIGHT", "STRAIGHT", "STOP"):
+                        return self._fail("LOST", "invalid_route_action", now, bits)
+                    self.pending_action = action
+                    print(self.route, "junction", self.junction_index + 1, "->", action)
+                    self.junction_index += 1
+                    self.junction_armed = False
+                    self.exit_confirmed = False
+                    self._clear_candidates()
+                    self.mode = "CENTERING"
+                    self.mode_started = now
+                    if action in ("LEFT", "RIGHT") and cfg.ARC_ENTRY_MS == 0:
+                        self._start_turn(now, bits)
+                        return "MOVING"
+            else:
                 self.junction_samples = 0
-                self.mode = "CENTERING"
-                self.mode_started = now
+            self.forward()
             return "MOVING"
 
-        # Otherwise, use the normal proportional line-following controller.
-        self.junction_samples = 0
-        if ticks_diff(now, self.last_junction_ms) >= JUNCTION_COOLDOWN_MS:
-            self.junction_armed = True
+        if bits not in self.LINE_PATTERNS:
+            self.stop()
+            if self.invalid_since is None:
+                self.invalid_since = now
+            if ticks_diff(now, self.invalid_since) >= cfg.LOST_CONFIRM_MS:
+                return self._fail("LOST", "ambiguous_line_input", now, bits)
+            return "MOVING"
+        self.invalid_since = None
         self.follower.update(values)
         return "MOVING"
-
