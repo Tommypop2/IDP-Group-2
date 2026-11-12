@@ -9,12 +9,16 @@ LEFT_PWM = 5
 RIGHT_DIR = 7
 RIGHT_PWM = 6
 
-# Sensor order: left to right. Physical pins 32 and 34 are GPIO27 and GPIO28.
-IR_PINS = [26, 27, 28, 22]
+# Sensor order: physical left to right. Outer pins checked on 2026-11-12.
+# Physical pins 32 and 34 are GPIO27 and GPIO28.
+IR_PINS = [22, 27, 28, 26]
 
-# Base driving speed and proportional steering gain (will adjust)
+# Default forward command for navigation.
 BASE_SPEED = 35
-PROPORTIONAL_GAIN = 12
+# Separate base commands for normal line following.
+BASE_LEFT_SPEED = 43
+BASE_RIGHT_SPEED = 35
+PROPORTIONAL_GAIN = 16
 
 # PWM percentage for the separate timed U-turn.
 TURN_SPEED = 30
@@ -34,6 +38,14 @@ LINE_CONFIRM_MS = 60
 LOST_CONFIRM_MS = 80
 MAX_SAMPLE_GAP_MS = 100
 STRAIGHT_CROSS_TIMEOUT_MS = 2000
+# T-junction crossing: calibrated forward commands and minimum crossing time.
+# STRAIGHT_MIN_MS starts after the JUNCTION_CENTER_MS entry phase.
+STRAIGHT_LEFT_PWM = 43
+STRAIGHT_RIGHT_PWM = 35
+STRAIGHT_MIN_MS = 800
+# Maximum continuous gap in the usable main-line readings during a crossing.
+# Initial limit from the recorded T sequence; still requires a field test.
+STRAIGHT_GAP_MS = 400
 
 # Forward arc commands: (left PWM %, right PWM %).
 # Trials 2026-11-12: LEFT passed with 120 ms alignment; RIGHT passed with 60 ms.

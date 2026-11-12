@@ -46,6 +46,9 @@ class Navigator:
         self.fault_result = None
         self.recovering = False
         self.last_line_side = 0
+        self.straight_branch_mask = 0
+        self.straight_gap_since = None
+        self.straight_recovery_drive = None
         self._clear_candidates()
 
     def _clear_candidates(self):
@@ -68,7 +71,10 @@ class Navigator:
         self.last_drive = (left, right)
 
     def forward(self, speed=cfg.BASE_SPEED):
-        self._drive(speed, speed)
+        if self.pending_action == "STRAIGHT":
+            self._drive(cfg.STRAIGHT_LEFT_PWM, cfg.STRAIGHT_RIGHT_PWM)
+        else:
+            self._drive(speed, speed)
 
     def stop(self):
         self.follower.stop()
@@ -173,12 +179,52 @@ class Navigator:
             self.forward(25)
             return "MOVING"
 
+        if self.pending_action == "STRAIGHT" and self.mode in ("CENTERING", "CROSSING"):
+            if self.mode == "CROSSING" and ticks_diff(now, self.mode_started) >= cfg.STRAIGHT_CROSS_TIMEOUT_MS:
+                return self._fail("LOST", "straight_cross_timeout", now, bits)
+            # A wide junction observation identifies side branches. Keep these
+            # outer sensors out of steering until the whole crossing is over.
+            if count >= 3:
+                self.straight_branch_mask |= values[0] | (values[3] << 1)
+            left_edge = values[0] if not (self.straight_branch_mask & 1) else 0
+            right_edge = values[3] if not (self.straight_branch_mask & 2) else 0
+            main_count = left_edge + values[1] + values[2] + right_edge
+            if main_count:
+                self.straight_gap_since = None
+                error = (-3 * left_edge - values[1] + values[2] + 3 * right_edge) / main_count
+                # While a branch is still under its outer sensor, a middle
+                # sensor may also be seeing that branch. Do not steer into it.
+                if ((self.straight_branch_mask & 1) and values[0] and error < 0) or ((self.straight_branch_mask & 2) and values[3] and error > 0):
+                    error = 0
+                correction = cfg.PROPORTIONAL_GAIN * error
+                self._drive(cfg.STRAIGHT_LEFT_PWM + correction,
+                            cfg.STRAIGHT_RIGHT_PWM - correction)
+                # Remember only an unmasked edge or a clear ordinary line.
+                # Branch readings must not seed a recovery direction.
+                if left_edge or right_edge or bits in self.MIDDLE_PATTERNS:
+                    self.straight_recovery_drive = self.last_drive
+                else:
+                    self.straight_recovery_drive = None
+            else:
+                # Bridge a short gap, but do not drive blind for the full
+                # crossing timeout. This clock survives phase and sample gaps.
+                self.line_since = None
+                if self.straight_gap_since is None:
+                    self.straight_gap_since = now
+                if ticks_diff(now, self.straight_gap_since) >= cfg.STRAIGHT_GAP_MS:
+                    return self._fail("LOST", "straight_main_line_lost", now, bits)
+                if self.straight_recovery_drive is not None:
+                    self._drive(*self.straight_recovery_drive)
+                else:
+                    self.forward()
+
         if self.mode == "CENTERING":
             if self.pending_action not in ("LEFT", "RIGHT", "STRAIGHT", "STOP"):
                 return self._fail("LOST", "invalid_action", now, bits)
             entry_ms = cfg.ARC_ENTRY_MS if self.pending_action in ("LEFT", "RIGHT") else cfg.JUNCTION_CENTER_MS
             if ticks_diff(now, self.mode_started) < entry_ms:
-                self.forward()
+                if self.pending_action != "STRAIGHT":
+                    self.forward()
                 return "MOVING"
             if self.pending_action == "STOP":
                 self.stop()
@@ -188,7 +234,6 @@ class Navigator:
                 self.mode = "CROSSING"
                 self.mode_started = now
                 self.line_since = None
-                self.forward()
                 return "MOVING"
             self._start_turn(now, bits)
             return "MOVING"
@@ -249,8 +294,10 @@ class Navigator:
 
         if self.mode == "CROSSING":
             if self.pending_action == "STRAIGHT":
-                if ticks_diff(now, self.mode_started) >= cfg.STRAIGHT_CROSS_TIMEOUT_MS:
-                    return self._fail("LOST", "straight_cross_timeout", now, bits)
+                # Steering was already applied above. This time gates exit only.
+                if ticks_diff(now, self.mode_started) < cfg.STRAIGHT_MIN_MS:
+                    self.line_since = None
+                    return "MOVING"
                 if bits in self.MIDDLE_PATTERNS:
                     if self.line_since is None:
                         self.line_since = now
@@ -258,7 +305,6 @@ class Navigator:
                         return self._resume_following(now, values)
                 else:
                     self.line_since = None
-                self.forward()
                 return "MOVING"
 
             if self.pending_action not in ("LEFT", "RIGHT"):
@@ -345,6 +391,10 @@ class Navigator:
                     if action not in ("LEFT", "RIGHT", "STRAIGHT", "STOP"):
                         return self._fail("LOST", "invalid_route_action", now, bits)
                     self.pending_action = action
+                    if action == "STRAIGHT":
+                        self.straight_branch_mask = values[0] | (values[3] << 1)
+                        self.straight_gap_since = None
+                        self.straight_recovery_drive = None
                     print(self.route, "junction", self.junction_index + 1, "->", action)
                     self.junction_index += 1
                     self.junction_armed = False
@@ -357,7 +407,11 @@ class Navigator:
                         return "MOVING"
             else:
                 self.junction_samples = 0
-            self.forward()
+            actions = self.ROUTES[self.route]
+            if self.pending_action is None and self.junction_index < len(actions) and actions[self.junction_index] == "STRAIGHT":
+                self._drive(cfg.STRAIGHT_LEFT_PWM, cfg.STRAIGHT_RIGHT_PWM)
+            else:
+                self.forward()
             return "MOVING"
 
         if bits not in self.LINE_PATTERNS:

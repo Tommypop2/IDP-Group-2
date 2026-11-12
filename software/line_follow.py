@@ -1,6 +1,6 @@
 """Follow a white line by adjusting the two motor speeds."""
 
-from config import BASE_SPEED, PROPORTIONAL_GAIN
+from config import BASE_LEFT_SPEED, BASE_RIGHT_SPEED, PROPORTIONAL_GAIN
 
 
 class LineFollower:
@@ -10,7 +10,8 @@ class LineFollower:
         self.right_motor = right_motor
 
         # Base speed and the strength of proportional steering correction.
-        self.base_speed = BASE_SPEED
+        self.left_base_speed = BASE_LEFT_SPEED
+        self.right_base_speed = BASE_RIGHT_SPEED
         self.proportional_gain = PROPORTIONAL_GAIN
 
     def update(self, values=None):
@@ -36,8 +37,8 @@ class LineFollower:
 
         # Proportional control: larger error produces a larger speed difference
         correction = self.proportional_gain * error
-        left_speed = max(0, min(100, self.base_speed + correction))
-        right_speed = max(0, min(100, self.base_speed - correction))
+        left_speed = max(0, min(100, self.left_base_speed + correction))
+        right_speed = max(0, min(100, self.right_base_speed - correction))
 
         # Normal line following changes forward speeds
         self.left_motor.Forward(left_speed)
