@@ -1,8 +1,5 @@
 """Robot configuration: GPIO assignments and parameters to calibrate."""
 
-# Replace each x with a real GPIO number once the wiring is confirmed
-x = None
-
 # Pin for 2 motors()
 LEFT_DIR = 4
 LEFT_PWM = 5
@@ -14,16 +11,26 @@ RIGHT_PWM = 6
 IR_PINS = [22, 27, 28, 26]
 
 # Default forward command for navigation.
-BASE_SPEED = 35
+BASE_SPEED = 70
 # Separate base commands for normal line following.
-BASE_LEFT_SPEED = 43
-BASE_RIGHT_SPEED = 35
-PROPORTIONAL_GAIN = 16
+BASE_LEFT_SPEED = 70
+BASE_RIGHT_SPEED = 70
+# Reverse along the line also uses the same base PWM.
+REVERSE_LEFT_SPEED = 30
+REVERSE_RIGHT_SPEED = 30
+PROPORTIONAL_GAIN = 32
+# Separate steering strength for reversing along the line.
+# Start at 40; tune on the actual robot if it oscillates.
+REVERSE_PROPORTIONAL_GAIN = 80
+# After the reverse sensors return to 0110, keep 30% of the last
+# correction for 60 ms to help straighten the robot's heading.
+REVERSE_OVERSHOOT_MS = 150
+REVERSE_OVERSHOOT_FACTOR = 0.50
 
-# PWM percentage for the separate timed U-turn.
-TURN_SPEED = 30
+# Maximum time to reverse from a rack/loading spur to the four-white junction.
+REVERSE_TIMEOUT_MS = 600000
 
-# Forward entry time for STRAIGHT and STOP. Arc turns use ARC_ENTRY_MS.
+# Minimum time included in a straight junction crossing.
 JUNCTION_CENTER_MS = 200
 
 # Ignore repeated readings from the same junction for a short period
@@ -32,20 +39,11 @@ JUNCTION_COOLDOWN_MS = 350
 # Maximum search time before considering out of the line, preventing infinte loop
 SEARCH_TIMEOUT_MS = 2000
 
-# Confirm observations without assuming that every update takes exactly 20 ms.
-JUNCTION_CONFIRM_SAMPLES = 2
-LINE_CONFIRM_MS = 60
-LOST_CONFIRM_MS = 80
-MAX_SAMPLE_GAP_MS = 100
+# If the line disappears, try a small forward arc before reporting LOST.
+LINE_RECOVERY_MS = 650
 STRAIGHT_CROSS_TIMEOUT_MS = 2000
-# T-junction crossing: calibrated forward commands and minimum crossing time.
-# STRAIGHT_MIN_MS starts after the JUNCTION_CENTER_MS entry phase.
-STRAIGHT_LEFT_PWM = 43
-STRAIGHT_RIGHT_PWM = 35
+# Wait until the car passes through the junction before accepting an exit line.
 STRAIGHT_MIN_MS = 800
-# Maximum continuous gap in the usable main-line readings during a crossing.
-# Initial limit from the recorded T sequence; still requires a field test.
-STRAIGHT_GAP_MS = 400
 
 # Forward arc commands: (left PWM %, right PWM %).
 # Trials 2026-11-12: LEFT passed with 120 ms alignment; RIGHT passed with 60 ms.
@@ -53,24 +51,15 @@ STRAIGHT_GAP_MS = 400
 # This is a PWM command ratio, not a measured wheel-speed ratio.
 ARC_LEFT_DRIVE = (20.79, 90)
 ARC_RIGHT_DRIVE = (90, 20.79)
-ARC_ENTRY_MS = 0
 ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
-ARC_LEAVE_MS = 20
-ARC_CAPTURE_MS = 20
 ARC_ALIGN_MS = 60
-ARC_RECOVER_MS = 100  # Tolerate brief invalid readings before low-speed recovery.
-ARC_TIMEOUT_MS = 5000  # Includes departure, capture, alignment and all retries.
+ARC_TIMEOUT_MS = 5000
 
 # Initial low-speed alignment settings; calibrate on the actual chassis.
 # Both outputs are forward. A positive PWM does not guarantee wheel movement.
 ARC_ALIGN_LEFT_PWM = 30
 ARC_ALIGN_RIGHT_PWM = 30
 ARC_ALIGN_STEP = 8
-ARC_MIN_PWM = 1
-TURN_DEBUG = True  # State/event logs only; do not print every sensor sample.
-
-# A 180 turn is timed(will change depending on testing)
-UTURN_MS = 1000
 
 # Simulate pickup and unloading (will be removed later)
 PICKUP_PAUSE_MS = 2000

@@ -1,6 +1,10 @@
 """Follow a white line by adjusting the two motor speeds."""
 
-from config import BASE_LEFT_SPEED, BASE_RIGHT_SPEED, PROPORTIONAL_GAIN
+from utime import ticks_ms, ticks_diff
+from config import (BASE_LEFT_SPEED, BASE_RIGHT_SPEED,
+                    REVERSE_LEFT_SPEED, REVERSE_RIGHT_SPEED,
+                    PROPORTIONAL_GAIN, REVERSE_PROPORTIONAL_GAIN,
+                    REVERSE_OVERSHOOT_MS, REVERSE_OVERSHOOT_FACTOR)
 
 
 class LineFollower:
@@ -13,8 +17,11 @@ class LineFollower:
         self.left_base_speed = BASE_LEFT_SPEED
         self.right_base_speed = BASE_RIGHT_SPEED
         self.proportional_gain = PROPORTIONAL_GAIN
+        self.reverse_proportional_gain = REVERSE_PROPORTIONAL_GAIN
+        self.last_reverse_correction = 0
+        self.reverse_centered_at = None
 
-    def update(self, values=None):
+    def update(self, values=None, reverse=False):
 
         # White = 1, Black = 0。
         number_of_white_sensors = sum(values)
@@ -35,14 +42,39 @@ class LineFollower:
             error += weights[sensor_index] * values[sensor_index]
         error = error / number_of_white_sensors
 
-        # Proportional control: larger error produces a larger speed difference
-        correction = self.proportional_gain * error
-        left_speed = max(0, min(100, self.left_base_speed + correction))
-        right_speed = max(0, min(100, self.right_base_speed - correction))
+        # Reverse targets the centre (0110), but briefly keeps a fraction of
+        # the previous correction after reaching it to reduce angular offset.
+        if reverse:
+            if values == [0, 1, 1, 0]:
+                if self.last_reverse_correction and self.reverse_centered_at is None:
+                    self.reverse_centered_at = ticks_ms()
+                if (self.reverse_centered_at is not None and
+                        ticks_diff(ticks_ms(), self.reverse_centered_at) < REVERSE_OVERSHOOT_MS):
+                    correction = self.last_reverse_correction * REVERSE_OVERSHOOT_FACTOR
+                else:
+                    correction = 0
+                    self.last_reverse_correction = 0
+                    self.reverse_centered_at = None
+            else:
+                correction = -self.reverse_proportional_gain * error
+                self.last_reverse_correction = correction
+                self.reverse_centered_at = None
+        else:
+            self.last_reverse_correction = 0
+            self.reverse_centered_at = None
+            correction = self.proportional_gain * error
+        left_base = REVERSE_LEFT_SPEED if reverse else self.left_base_speed
+        right_base = REVERSE_RIGHT_SPEED if reverse else self.right_base_speed
+        left_speed = max(0, min(100, left_base + correction))
+        right_speed = max(0, min(100, right_base - correction))
 
-        # Normal line following changes forward speeds
-        self.left_motor.Forward(left_speed)
-        self.right_motor.Forward(right_speed)
+        # Both wheels reverse, with their speed difference reversed as well.
+        if reverse:
+            self.left_motor.Reverse(left_speed)
+            self.right_motor.Reverse(right_speed)
+        else:
+            self.left_motor.Forward(left_speed)
+            self.right_motor.Forward(right_speed)
         return "FOLLOWING"
 
     def turn_left(self, speed=30):
@@ -57,6 +89,8 @@ class LineFollower:
 
     def stop(self):
         # Stop both motors
+        self.last_reverse_correction = 0
+        self.reverse_centered_at = None
         self.left_motor.off()
         self.right_motor.off()
 

@@ -1,22 +1,41 @@
-"""Read four digital IR line sensors: white = 1, black = 0."""
-
+"""四个数字 IR 传感器：白线为 1、黑底为 0。"""
 from machine import Pin
+from utime import ticks_ms, ticks_diff
 
 
 class LineSensors:
     def __init__(self, pins):
-        # Pin order matches the sensor positions, from left to right.
+        # 顺序固定为 [最左, 中左, 中右, 最右]。
         self.sensors = []
         for pin in pins:
-            sensor = Pin(pin, Pin.IN)
-            self.sensors.append(sensor)
+            self.sensors.append(Pin(pin, Pin.IN))
+
+        # 每 100 ms 保存一组，最多保留最近 30 组（约 3 秒）。
+        # history 只放在内存里，Pico 重启后会消失。
+        self.history = []
+        self.last_log_time = ticks_ms()
+        self.last_white_direction = None
 
     def read(self):
-        # Read a 0 or 1 from each sensor and return all four values.
-        # Example: [0, 1, 1, 0] means the two middle sensors see white.
+        # 所有导航判断只需要这组 values，不再额外重复读取。
         values = []
         for sensor in self.sensors:
-            value = sensor.value()
-            values.append(value)
-        return values
+            values.append(sensor.value())
 
+        # 额外记录最近一次白线更靠近哪边，方便之后调试转弯。
+        # 全黑和左右对称的读数不会覆盖原来的方向。
+        left_score = 3 * values[0] + values[1]
+        right_score = values[2] + 3 * values[3]
+        if left_score > right_score:
+            self.last_white_direction = "LEFT"
+        elif right_score > left_score:
+            self.last_white_direction = "RIGHT"
+
+        now = ticks_ms()
+        if ticks_diff(now, self.last_log_time) >= 100:
+            self.history.append(values[:])
+            if len(self.history) > 30:
+                self.history.pop(0)
+            self.last_log_time = now
+            print("IR:", values)
+        return values

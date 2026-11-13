@@ -1,7 +1,6 @@
 """Amber warning lamp and north/south package indicators."""
 
 from machine import Pin
-from config import PINS
 
 
 class Indicators:
