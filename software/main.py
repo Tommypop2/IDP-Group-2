@@ -1,4 +1,6 @@
 """Line Test：Start -> B1L -> Loading Area 4 -> Start。"""
+from typing import Literal
+
 from utime import sleep_ms
 from config import (LEFT_DIR, LEFT_PWM, RIGHT_DIR, RIGHT_PWM, IR_PINS,
                     PICKUP_PAUSE_MS, UNLOAD_PAUSE_MS)
@@ -6,7 +8,6 @@ from motor import Motor
 from sensors import LineSensors
 from line_follow import LineFollower
 from navigation import Navigator
-
 
 def main():
     # 接线来自 config.py，注意必须按真实 PicoBot 的电机方向和 IR 顺序接线。

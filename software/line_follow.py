@@ -1,5 +1,7 @@
 """Follow a white line by adjusting the two motor speeds."""
 
+from motor import Motor
+from sensors import LineSensors
 from utime import ticks_ms, ticks_diff
 from config import (BASE_LEFT_SPEED, BASE_RIGHT_SPEED,
                     REVERSE_LEFT_SPEED, REVERSE_RIGHT_SPEED,
@@ -8,7 +10,7 @@ from config import (BASE_LEFT_SPEED, BASE_RIGHT_SPEED,
 
 
 class LineFollower:
-    def __init__(self, sensors, left_motor, right_motor):
+    def __init__(self, sensors: LineSensors, left_motor: Motor, right_motor: Motor):
         self.sensors = sensors
         self.left_motor = left_motor
         self.right_motor = right_motor
@@ -24,7 +26,7 @@ class LineFollower:
     def update(self, values=None, reverse=False):
 
         # White = 1, Black = 0。
-        number_of_white_sensors = sum(values)
+        number_of_white_sensors = sum(values) # type: ignore
 
         if number_of_white_sensors == 0:
             self.stop()
@@ -39,7 +41,7 @@ class LineFollower:
         weights = [-3, -1, 1, 3]
         error = 0
         for sensor_index in range(4):
-            error += weights[sensor_index] * values[sensor_index]
+            error += weights[sensor_index] * values[sensor_index] # type: ignore
         error = error / number_of_white_sensors
 
         # Reverse targets the centre (0110), but briefly keeps a fraction of

@@ -1,5 +1,6 @@
 """Simple route navigation. LineFollower owns all proportional steering."""
 
+from line_follow import LineFollower
 from utime import ticks_ms, ticks_diff, sleep_ms
 import config as cfg
 
@@ -13,7 +14,7 @@ class Navigator:
 
     def __init__(self, sensors, follower):
         self.sensors = sensors
-        self.follower = follower
+        self.follower: LineFollower = follower
         self.left_motor = follower.left_motor
         self.right_motor = follower.right_motor
         self.route = None
@@ -68,7 +69,7 @@ class Navigator:
         if ticks_diff(now, self.lost_since) >= cfg.LINE_RECOVERY_MS:
             self.stop()
             # A blank spur after the last instruction marks pickup/dropoff.
-            if count == 0 and self.index == len(self.ROUTES[self.route]) and self.route != "RETURN_HOME":
+            if count == 0 and self.index == len(self.ROUTES[self.route]) and self.route != "RETURN_HOME": #type: ignore
                 self.mode = "ARRIVED"
                 return "ARRIVED"
             print("NAV line_search_timeout", values)
@@ -100,6 +101,8 @@ class Navigator:
                 if departed and elapsed >= cfg.ARC_MIN_MS and bits in capture:
                     aligning = True
                     print("TURN line_captured", bits)
+                    # self.follower.update(values)
+                    # return "MOVING"
             else:
                 # Low-speed proportional alignment; never turn a motor backwards.
                 self._remember_side(values)
@@ -113,7 +116,7 @@ class Navigator:
                 else:
                     centered_at = None
             sleep_ms(20)
-
+        print("TURN timeout", direction, bits, elapsed)
         self.stop()
         return "TURN_FAILED"
 
@@ -171,7 +174,7 @@ class Navigator:
             count = sum(values)
             if count == 4:
                 self.stop()
-                action = self.ROUTES[self.route][0]
+                action = self.ROUTES[self.route][0] #type: ignore
                 self.index = 1  # The four-white junction has been counted.
                 self.junction_ready = False
                 print(next_route, "junction 1 ->", action, "(reverse)")
@@ -215,7 +218,7 @@ class Navigator:
 
         if count >= 3:
             if self.junction_ready:
-                actions = self.ROUTES[self.route]
+                actions = self.ROUTES[self.route] # type: ignore
                 if self.index >= len(actions):
                     self.stop()
                     return "UNEXPECTED_JUNCTION"

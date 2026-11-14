@@ -59,7 +59,7 @@ ARC_TIMEOUT_MS = 5000
 # Both outputs are forward. A positive PWM does not guarantee wheel movement.
 ARC_ALIGN_LEFT_PWM = 30
 ARC_ALIGN_RIGHT_PWM = 30
-ARC_ALIGN_STEP = 8
+ARC_ALIGN_STEP = 12
 
 # Simulate pickup and unloading (will be removed later)
 PICKUP_PAUSE_MS = 2000

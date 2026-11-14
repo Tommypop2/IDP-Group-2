@@ -14,13 +14,13 @@ class Motor:
         # PWM 占空比为 0，电机停止。
         self.speed_pwm.duty_u16(0)
 
-    def Forward(self, speed=100):
+    def Forward(self, speed=100.0):
         # speed 是百分比，限定在 0～100。
         speed = max(0, min(100, speed))
         self.direction_pin.value(0)
         self.speed_pwm.duty_u16(int(65535 * speed / 100))
 
-    def Reverse(self, speed=60):
+    def Reverse(self, speed=60.0):
         speed = max(0, min(100, speed))
         self.direction_pin.value(1)
         self.speed_pwm.duty_u16(int(65535 * speed / 100))
