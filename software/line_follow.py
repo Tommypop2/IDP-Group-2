@@ -10,6 +10,8 @@ from config import (BASE_LEFT_SPEED, BASE_RIGHT_SPEED,
 
 
 class LineFollower:
+    left_motor: Motor
+    right_motor: Motor
     def __init__(self, sensors: LineSensors, left_motor: Motor, right_motor: Motor):
         self.sensors = sensors
         self.left_motor = left_motor

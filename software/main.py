@@ -15,11 +15,11 @@ def main():
     right_motor = Motor(RIGHT_DIR, RIGHT_PWM)
     sensors = LineSensors(IR_PINS)
     follower = LineFollower(sensors, left_motor, right_motor)
-    navigator = Navigator(sensors, follower)
+    navigator = Navigator(sensors=sensors, follower=follower)
 
     # 重要：车身位于 Start/Finish 方框内，车头朝地图上方（北）。
     # The route directions are defined in navigation.py.
-    state = "GO_TO_PICKUP"
+    state: Literal["GO_TO_PICKUP", "GO_TO_DEPOT", "RETURN_HOME", "PICKUP", "DROP", "FINISHED"] = "GO_TO_PICKUP"
     navigator.set_route(state)
 
     try:

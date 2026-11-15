@@ -3,7 +3,7 @@ from machine import Pin, PWM
 
 
 class Motor:
-    def __init__(self, dirPin, PWMPin):
+    def __init__(self, dirPin: int, PWMPin: int):
         # 方向和转速由两个不同的 GPIO 控制。
         self.direction_pin = Pin(dirPin, Pin.OUT)
         self.speed_pwm = PWM(Pin(PWMPin))
