@@ -1,17 +1,22 @@
-"""Simple route navigation. LineFollower owns all proportional steering."""
+"""Route navigation. LineFollower owns all proportional steering."""
 
 from line_follow import LineFollower
 from utime import ticks_ms, ticks_diff, sleep_ms
 import config as cfg
-
+from typing import Literal
 
 class Navigator:
+    # ROUTES = {
+    #     "GO_TO_PICKUP": ("LEFT", "STRAIGHT", "STRAIGHT", "LEFT"),
+    #     "GO_TO_DEPOT": ("LEFT", "RIGHT"),
+    #     "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
+    # }
     ROUTES = {
-        "GO_TO_PICKUP": ("LEFT", "STRAIGHT", "STRAIGHT", "LEFT"),
+        "GO_TO_PICKUP": ("RIGHT",),
         "GO_TO_DEPOT": ("LEFT", "RIGHT"),
         "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     }
-
+    mode: Literal["SEEKING", "FOLLOWING", "ARRIVED"]
     def __init__(self, sensors, follower):
         self.sensors = sensors
         self.follower: LineFollower = follower
@@ -34,7 +39,7 @@ class Navigator:
         self.last_side = 0
 
     def _drive(self, left, right):
-        # Arc turning always drives BOTH wheels forwards.
+        # Arc turning always drives BOTH wheels forwards. (demonstrator advice)
         self.left_motor.Forward(max(0, min(100, left)))
         self.right_motor.Forward(max(0, min(100, right)))
 
@@ -69,7 +74,11 @@ class Navigator:
         if ticks_diff(now, self.lost_since) >= cfg.LINE_RECOVERY_MS:
             self.stop()
             # A blank spur after the last instruction marks pickup/dropoff.
-            if count == 0 and self.index == len(self.ROUTES[self.route]) and self.route != "RETURN_HOME": #type: ignore
+            if (
+                count == 0
+                and self.index == len(self.ROUTES[self.route]) #type: ignore
+                and self.route != "RETURN_HOME"
+            ):  # type: ignore
                 self.mode = "ARRIVED"
                 return "ARRIVED"
             print("NAV line_search_timeout", values)
@@ -85,8 +94,11 @@ class Navigator:
         centered_at = None
         arc_speeds = cfg.ARC_LEFT_DRIVE if direction == "LEFT" else cfg.ARC_RIGHT_DRIVE
         departure = ("0000", "1000") if direction == "LEFT" else ("0000", "0001")
-        capture = (("1100", "0100", "0110", "0010") if direction == "LEFT"
-                   else ("0011", "0010", "0110", "0100"))
+        capture = (
+            ("1100", "0100", "0110", "0010")
+            if direction == "LEFT"
+            else ("0011", "0010", "0110", "0100")
+        )
         print("TURN", direction)
 
         while ticks_diff(ticks_ms(), start) < cfg.ARC_TIMEOUT_MS:
@@ -153,8 +165,11 @@ class Navigator:
                     return "LOST"
                 self._search()
 
-            if (ticks_diff(ticks_ms(), start) >= crossing_ms
-                    and sum(values) <= 2 and (values[1] or values[2])):
+            if (
+                ticks_diff(ticks_ms(), start) >= crossing_ms
+                and sum(values) <= 2
+                and (values[1] or values[2])
+            ):
                 self.follower.update(values)
                 return "MOVING"
             sleep_ms(20)
@@ -174,7 +189,7 @@ class Navigator:
             count = sum(values)
             if count == 4:
                 self.stop()
-                action = self.ROUTES[self.route][0] #type: ignore
+                action = self.ROUTES[self.route][0]  # type: ignore
                 self.index = 1  # The four-white junction has been counted.
                 self.junction_ready = False
                 print(next_route, "junction 1 ->", action, "(reverse)")
@@ -218,7 +233,7 @@ class Navigator:
 
         if count >= 3:
             if self.junction_ready:
-                actions = self.ROUTES[self.route] # type: ignore
+                actions = self.ROUTES[self.route]  # type: ignore
                 if self.index >= len(actions):
                     self.stop()
                     return "UNEXPECTED_JUNCTION"
