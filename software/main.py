@@ -1,13 +1,22 @@
 """Line Test：Start -> B1L -> Loading Area 4 -> Start。"""
+
 from typing import Literal
 
 from utime import sleep_ms
-from config import (LEFT_DIR, LEFT_PWM, RIGHT_DIR, RIGHT_PWM, IR_PINS,
-                    PICKUP_PAUSE_MS, UNLOAD_PAUSE_MS)
+from config import (
+    LEFT_DIR,
+    LEFT_PWM,
+    RIGHT_DIR,
+    RIGHT_PWM,
+    IR_PINS,
+    PICKUP_PAUSE_MS,
+    UNLOAD_PAUSE_MS,
+)
 from motor import Motor
 from sensors import LineSensors
 from line_follow import LineFollower
 from navigation import Navigator
+
 
 def main():
     # 接线来自 config.py，注意必须按真实 PicoBot 的电机方向和 IR 顺序接线。
@@ -19,7 +28,9 @@ def main():
 
     # 重要：车身位于 Start/Finish 方框内，车头朝地图上方（北）。
     # The route directions are defined in navigation.py.
-    state: Literal["GO_TO_PICKUP", "GO_TO_DEPOT", "RETURN_HOME", "PICKUP", "DROP", "FINISHED"] = "GO_TO_PICKUP"
+    state: Literal[
+        "GO_TO_PICKUP", "GO_TO_DEPOT", "RETURN_HOME", "PICKUP", "DROP", "FINISHED"
+    ] = "GO_TO_PICKUP"
     navigator.set_route(state)
 
     try:

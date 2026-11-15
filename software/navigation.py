@@ -1,9 +1,11 @@
 """Route navigation. LineFollower owns all proportional steering."""
 
 from line_follow import LineFollower
+from motor import Motor
 from utime import ticks_ms, ticks_diff, sleep_ms
 import config as cfg
 from typing import Literal
+
 
 class Navigator:
     # ROUTES = {
@@ -12,16 +14,21 @@ class Navigator:
     #     "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     # }
     ROUTES = {
-        "GO_TO_PICKUP": ("RIGHT",),
-        "GO_TO_DEPOT": ("LEFT", "RIGHT"),
+        "GO_TO_PICKUP": ("RIGHT", "STOP"),
+        "GO_TO_DEPOT": ("STRAIGHT", "LEFT", "RIGHT"),
         "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     }
     mode: Literal["SEEKING", "FOLLOWING", "ARRIVED"]
+    index: int
+    """Index of the next action in the current route"""
+    left_motor: Motor
+    right_motor: Motor
+
     def __init__(self, sensors, follower):
         self.sensors = sensors
         self.follower: LineFollower = follower
-        self.left_motor = follower.left_motor
-        self.right_motor = follower.right_motor
+        self.left_motor: Motor = follower.left_motor
+        self.right_motor: Motor = follower.right_motor
         self.route = None
         self.mode = "SEEKING"
 
@@ -76,7 +83,7 @@ class Navigator:
             # A blank spur after the last instruction marks pickup/dropoff.
             if (
                 count == 0
-                and self.index == len(self.ROUTES[self.route]) #type: ignore
+                and self.index == len(self.ROUTES[self.route])  # type: ignore
                 and self.route != "RETURN_HOME"
             ):  # type: ignore
                 self.mode = "ARRIVED"
@@ -183,25 +190,51 @@ class Navigator:
         start = ticks_ms()
         self.left_motor.Reverse(cfg.REVERSE_LEFT_SPEED)
         self.right_motor.Reverse(cfg.REVERSE_RIGHT_SPEED)
-
+        # Flag so we only count each junction once
+        on_junction = False
         while ticks_diff(ticks_ms(), start) < cfg.REVERSE_TIMEOUT_MS:
             values = self.sensors.read()
+            central_values = [0, values[1], values[2], 0]
             count = sum(values)
-            if count == 4:
-                self.stop()
-                action = self.ROUTES[self.route][0]  # type: ignore
-                self.index = 1  # The four-white junction has been counted.
-                self.junction_ready = False
-                print(next_route, "junction 1 ->", action, "(reverse)")
-                result = self.turn(action)
-                if result == "MOVING":
-                    self.mode = "FOLLOWING"
-                    self.last_junction = ticks_ms()
-                return result
-            if count == 1 or count == 2:
+            if count == 0:
+                # Keep last correction
+                sleep_ms(20)
+                continue
+            if count <= 2:
+                # On the line so use proportional control
+                on_junction = False
                 self.follower.update(values, reverse=True)
-            # On 0000 or three white, keep the last reverse motor command.
-            sleep_ms(20)
+                sleep_ms(20)
+                continue
+
+            # At a junction (>=3 white sensors)
+            # If action is straight
+            # self.stop()
+            if on_junction:
+                # Already counted this junction, so keep following the line.
+                self.follower.update(central_values, reverse=True)
+                sleep_ms(20)
+                continue
+            # This is a new junction, so count it and act accordingly
+            on_junction = True
+            action = self.ROUTES[self.route][self.index]  # type: ignore
+            self.index += 1
+            if action == "STRAIGHT":
+                # Continue with proportional control
+                # Mask values to centre two
+                self.follower.update(central_values, reverse=True)
+                sleep_ms(20)
+                continue
+            # Otherwise we're turning, so execute the turn function
+            self.junction_ready = False
+            print(next_route, f"junction {self.index} -> {action} (reverse)")
+            self.stop()
+            sleep_ms(100)
+            result = self.turn(action)
+            if result == "MOVING":
+                self.mode = "FOLLOWING"
+                self.last_junction = ticks_ms()
+            return result
 
         self.stop()
         return "REVERSE_TIMEOUT"
@@ -240,7 +273,7 @@ class Navigator:
                 action = actions[self.index]
                 self.index += 1
                 self.junction_ready = False
-                print(self.route, "junction", self.index, "->", action)
+                print(self.route, f"junction {self.index} -> {action}")
                 if action == "STOP":
                     self.stop()
                     self.mode = "ARRIVED"

@@ -1,4 +1,6 @@
 """四个数字 IR 传感器：白线为 1、黑底为 0。"""
+from typing import Literal
+
 from machine import Pin
 from utime import ticks_ms, ticks_diff
 
@@ -18,7 +20,7 @@ class LineSensors:
 
     def read(self):
         # 所有导航判断只需要这组 values，不再额外重复读取。
-        values = []
+        values: list[Literal[0,1]] = []
         for sensor in self.sensors:
             values.append(sensor.value())
 

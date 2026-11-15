@@ -3,15 +3,22 @@
 from motor import Motor
 from sensors import LineSensors
 from utime import ticks_ms, ticks_diff
-from config import (BASE_LEFT_SPEED, BASE_RIGHT_SPEED,
-                    REVERSE_LEFT_SPEED, REVERSE_RIGHT_SPEED,
-                    PROPORTIONAL_GAIN, REVERSE_PROPORTIONAL_GAIN,
-                    REVERSE_OVERSHOOT_MS, REVERSE_OVERSHOOT_FACTOR)
+from config import (
+    BASE_LEFT_SPEED,
+    BASE_RIGHT_SPEED,
+    REVERSE_LEFT_SPEED,
+    REVERSE_RIGHT_SPEED,
+    PROPORTIONAL_GAIN,
+    REVERSE_PROPORTIONAL_GAIN,
+    REVERSE_OVERSHOOT_MS,
+    REVERSE_OVERSHOOT_FACTOR,
+)
 
 
 class LineFollower:
     left_motor: Motor
     right_motor: Motor
+
     def __init__(self, sensors: LineSensors, left_motor: Motor, right_motor: Motor):
         self.sensors = sensors
         self.left_motor = left_motor
@@ -28,7 +35,7 @@ class LineFollower:
     def update(self, values=None, reverse=False):
 
         # White = 1, Black = 0。
-        number_of_white_sensors = sum(values) # type: ignore
+        number_of_white_sensors = sum(values)  # type: ignore
 
         if number_of_white_sensors == 0:
             self.stop()
@@ -43,7 +50,7 @@ class LineFollower:
         weights = [-3, -1, 1, 3]
         error = 0
         for sensor_index in range(4):
-            error += weights[sensor_index] * values[sensor_index] # type: ignore
+            error += weights[sensor_index] * values[sensor_index]  # type: ignore
         error = error / number_of_white_sensors
 
         # Reverse targets the centre (0110), but briefly keeps a fraction of
@@ -52,8 +59,11 @@ class LineFollower:
             if values == [0, 1, 1, 0]:
                 if self.last_reverse_correction and self.reverse_centered_at is None:
                     self.reverse_centered_at = ticks_ms()
-                if (self.reverse_centered_at is not None and
-                        ticks_diff(ticks_ms(), self.reverse_centered_at) < REVERSE_OVERSHOOT_MS):
+                if (
+                    self.reverse_centered_at is not None
+                    and ticks_diff(ticks_ms(), self.reverse_centered_at)
+                    < REVERSE_OVERSHOOT_MS
+                ):
                     correction = self.last_reverse_correction * REVERSE_OVERSHOOT_FACTOR
                 else:
                     correction = 0
@@ -97,4 +107,3 @@ class LineFollower:
         self.reverse_centered_at = None
         self.left_motor.off()
         self.right_motor.off()
-

@@ -14,9 +14,14 @@ def main():
     navigator = Navigator(sensors, follower)
 
 
+    navigator.left_motor.Reverse(cfg.REVERSE_LEFT_SPEED)
+    navigator.right_motor.Reverse(cfg.REVERSE_RIGHT_SPEED)
     while True:
         values = sensors.read()
-        follower.update(values, reverse=True)
+        state = follower.update(values, reverse=True)
+        if state == "JUNCTION":
+            print("Reached junction while reversing")
+            break
         sleep_ms(20)
 
 

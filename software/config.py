@@ -21,7 +21,7 @@ REVERSE_RIGHT_SPEED = 30
 PROPORTIONAL_GAIN = 32
 # Separate steering strength for reversing along the line.
 # Start at 40; tune on the actual robot if it oscillates.
-REVERSE_PROPORTIONAL_GAIN = 80
+REVERSE_PROPORTIONAL_GAIN = 40
 # After the reverse sensors return to 0110, keep 30% of the last
 # correction for 60 ms to help straighten the robot's heading.
 REVERSE_OVERSHOOT_MS = 150
