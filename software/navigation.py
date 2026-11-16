@@ -8,16 +8,16 @@ from typing import Literal
 
 
 class Navigator:
-    # ROUTES = {
-    #     "GO_TO_PICKUP": ("LEFT", "STRAIGHT", "STRAIGHT", "LEFT"),
-    #     "GO_TO_DEPOT": ("LEFT", "RIGHT"),
-    #     "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
-    # }
     ROUTES = {
-        "GO_TO_PICKUP": ("RIGHT", "STOP"),
-        "GO_TO_DEPOT": ("STRAIGHT", "LEFT", "RIGHT"),
-        "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
+         "GO_TO_PICKUP": ("LEFT", "STRAIGHT", "STRAIGHT", "LEFT"),
+         "GO_TO_DEPOT": ("LEFT", "RIGHT"),
+         "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     }
+    #ROUTES = {
+    #    "GO_TO_PICKUP": ("RIGHT",),
+    #    "GO_TO_DEPOT": ("LEFT", "RIGHT"),
+    #    "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
+    #}
     mode: Literal["SEEKING", "FOLLOWING", "ARRIVED"]
     index: int
     """Index of the next action in the current route"""
