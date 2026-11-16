@@ -41,10 +41,10 @@ def main():
                 print("At B1L: simulated pickup")
                 sleep_ms(PICKUP_PAUSE_MS)
                 # Back out to the four-white junction and turn LEFT there.
-                result = navigator.reverse_to_junction("GO_TO_DEPOT")
-                if result != "MOVING":
-                    print("Navigation stopped during reverse:", result)
-                    break
+                # result = navigator.reverse_to_junction("GO_TO_DEPOT")
+                # if result != "MOVING":
+                #     print("Navigation stopped during reverse:", result)
+                #     break
                 state = "GO_TO_DEPOT"
 
             elif state == "DROP":
