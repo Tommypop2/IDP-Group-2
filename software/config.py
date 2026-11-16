@@ -57,9 +57,9 @@ ARC_TIMEOUT_MS = 5000
 
 # Initial low-speed alignment settings; calibrate on the actual chassis.
 # Both outputs are forward. A positive PWM does not guarantee wheel movement.
-ARC_ALIGN_LEFT_PWM = 40
-ARC_ALIGN_RIGHT_PWM = 40
-ARC_ALIGN_STEP = 12
+ARC_ALIGN_LEFT_PWM = 60
+ARC_ALIGN_RIGHT_PWM = 60
+ARC_ALIGN_STEP = 24
 
 # Simulate pickup and unloading (will be removed later)
 PICKUP_PAUSE_MS = 2000

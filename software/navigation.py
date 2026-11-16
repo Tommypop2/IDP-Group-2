@@ -10,22 +10,22 @@ from typing import Literal
 def clamp(a, b):
     return max(-100, min(100, a)), max(-100, min(100, b))
 
+
 class Navigator:
     # ROUTES = {
     #      "GO_TO_PICKUP": ("LEFT", "STRAIGHT", "STRAIGHT", "LEFT", "STOP"),
     #      "GO_TO_DEPOT": ("LEFT", "RIGHT"),
-    #      "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
+    #      "RETURN_HOME\p": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     # }
     ROUTES = {
-        #    "GO_TO_PICKUP": (("STOP", "0000"),),
-        "GO_TO_PICKUP": (
-            "STRAIGHT",
-            "LEFT",
-            "STRAIGHT",
-            "STRAIGHT",
-            "LEFT",
-            ("STOP", "0000"),
-        ),
+        "GO_TO_PICKUP": (("STOP", "0000"),),
+        # "GO_TO_PICKUP": (
+        #   "STRAIGHT",
+        #  "LEFT",
+        # "STRAIGHT",
+        # "STRAIGHT",
+        # "LEFT",
+        # ("STOP", "0000"),
         "GO_TO_DEPOT": ("LEFT", "RIGHT", ("STOP", "1111")),
         "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     }
@@ -35,6 +35,7 @@ class Navigator:
     left_motor: Motor
     right_motor: Motor
     has_turned_right = False
+
     def __init__(self, sensors, follower):
         self.sensors = sensors
         self.follower: LineFollower = follower
@@ -116,11 +117,11 @@ class Navigator:
         RIGHT_DRIVE = cfg.ARC_RIGHT_DRIVE
         if direction == "RIGHT" and not self.has_turned_right:
             print("Doing first right turn, so driving forward to avoid overshoot")
-            RIGHT_DRIVE = (50,-50)
+            RIGHT_DRIVE = (50, -80)
             self.has_turned_right = True
-            self.left_motor.Forward(50)
-            self.right_motor.Forward(50)
-            sleep_ms(1200)
+            self.left_motor.Forward(80)
+            self.right_motor.Forward(80)
+            sleep_ms(900)
         start = ticks_ms()
         departed = False
         aligning = False

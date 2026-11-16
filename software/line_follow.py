@@ -47,7 +47,7 @@ class LineFollower:
             return "JUNCTION"
 
         # Negative error means the line is to the left; positive means right
-        weights = [-3, -1, 1, 3]
+        weights = [-3, -1.5, 1.5, 3]
         error = 0
         for sensor_index in range(4):
             error += weights[sensor_index] * values[sensor_index]  # type: ignore
