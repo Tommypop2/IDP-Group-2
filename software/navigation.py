@@ -122,6 +122,7 @@ class Navigator:
             self.left_motor.Forward(80)
             self.right_motor.Forward(80)
             sleep_ms(900)
+            
         start = ticks_ms()
         departed = False
         aligning = False
