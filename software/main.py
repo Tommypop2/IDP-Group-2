@@ -41,10 +41,14 @@ def main():
                 print("At B1L: simulated pickup")
                 sleep_ms(PICKUP_PAUSE_MS)
                 # Back out to the four-white junction and turn LEFT there.
-                # result = navigator.reverse_to_junction("GO_TO_DEPOT")
-                # if result != "MOVING":
-                #     print("Navigation stopped during reverse:", result)
-                #     break
+                # Drive both motors back for a bit to get onto line
+                navigator.left_motor.Reverse(40)
+                navigator.right_motor.Reverse(40)
+                sleep_ms(400)
+                result = navigator.reverse_to_junction("GO_TO_DEPOT")
+                if result != "MOVING":
+                    print("Navigation stopped during reverse:", result)
+                    break
                 state = "GO_TO_DEPOT"
 
             elif state == "DROP":
@@ -52,6 +56,10 @@ def main():
                 follower.stop()
                 print("At Loading Area 4: simulated unloading")
                 sleep_ms(UNLOAD_PAUSE_MS)
+                # TODO: Fix this shit
+                navigator.left_motor.Reverse(40)
+                navigator.right_motor.Reverse(50)
+                sleep_ms(1500)
                 # Back out to the four-white junction and turn LEFT there.
                 result = navigator.reverse_to_junction("RETURN_HOME")
                 if result != "MOVING":
@@ -69,6 +77,9 @@ def main():
                         state = "DROP"
                     else:
                         state = "FINISHED"
+                        navigator.left_motor.Forward(60)
+                        navigator.right_motor.Forward(70)
+                        sleep_ms(2500)
                         print("Back at Start/Finish")
                 elif result != "MOVING":
                     # 一旦失线或超时，立即结束运行；finally 一定停止电机。

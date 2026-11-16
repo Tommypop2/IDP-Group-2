@@ -15,7 +15,8 @@ class Navigator:
     # }
     ROUTES = {
        "GO_TO_PICKUP": (("STOP", "0000"),),
-       "GO_TO_DEPOT": ("LEFT", "RIGHT"),
+    # "GO_TO_PICKUP": ("STRAIGHT", "LEFT", "STRAIGHT", "STRAIGHT", "LEFT", ("STOP", "0000")),
+       "GO_TO_DEPOT": ("LEFT", "RIGHT", ("STOP", "1111")),
        "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     }
     mode: Literal["SEEKING", "FOLLOWING", "ARRIVED"]
@@ -95,6 +96,9 @@ class Navigator:
 
     def turn(self, direction):
         """Make a forward arc, then align to the new white line."""
+        # self.left_motor.Forward(50)
+        # self.right_motor.Forward(50)
+        # sleep_ms(1200)
         start = ticks_ms()
         departed = False
         aligning = False
@@ -126,7 +130,9 @@ class Navigator:
                 # Low-speed proportional alignment; never turn a motor backwards.
                 self._remember_side(values)
                 self._search(turning=True)
-                if bits == "0110":
+                if bits == "0110" or bits == "1111":
+                    self.follower.update(values)
+                    return "MOVING"
                     if centered_at is None:
                         centered_at = ticks_ms()
                     if ticks_diff(ticks_ms(), centered_at) >= cfg.ARC_ALIGN_MS:
@@ -288,19 +294,19 @@ class Navigator:
                     return "ARRIVED"
                 if action == "STRAIGHT":
                     result = self.straight(values)
-                elif action == "REVERSE":
-                    if self.route == "GO_TO_DEPOT":
-                        # Depot is identified by the route's junction, NOT by 0000.
-                        self.stop()
-                        print("At Loading Area 4: simulated unloading")
-                        sleep_ms(cfg.UNLOAD_PAUSE_MS)
-                    result = self._reverse_until_junction(skip_current=True)
-                    if result == "MOVING":
-                        if self.route == "GO_TO_DEPOT" and self.index == len(actions):
-                            self.mode = "ARRIVED"
-                            return "ARRIVED"
-                        # Let the next route instruction handle this new junction.
-                        self.junction_ready = True
+                # elif action == "REVERSE":
+                #     if self.route == "GO_TO_DEPOT":
+                #         # Depot is identified by the route's junction, NOT by 0000.
+                #         self.stop()
+                #         print("At Loading Area 4: simulated unloading")
+                #         sleep_ms(cfg.UNLOAD_PAUSE_MS)
+                #     result = self._reverse_until_junction(skip_current=True)
+                #     if result == "MOVING":
+                #         if self.route == "GO_TO_DEPOT" and self.index == len(actions):
+                #             self.mode = "ARRIVED"
+                #             return "ARRIVED"
+                #         # Let the next route instruction handle this new junction.
+                #         self.junction_ready = True
                 else:
                     result = self.turn(action)
                 self.last_junction = ticks_ms()

@@ -16,8 +16,8 @@ BASE_SPEED = 70
 BASE_LEFT_SPEED = 70
 BASE_RIGHT_SPEED = 70
 # Reverse along the line also uses the same base PWM.
-REVERSE_LEFT_SPEED = 30
-REVERSE_RIGHT_SPEED = 30
+REVERSE_LEFT_SPEED = 45
+REVERSE_RIGHT_SPEED = 45
 PROPORTIONAL_GAIN = 32
 # Separate steering strength for reversing along the line.
 # Start at 40; tune on the actual robot if it oscillates.
@@ -57,11 +57,10 @@ ARC_TIMEOUT_MS = 5000
 
 # Initial low-speed alignment settings; calibrate on the actual chassis.
 # Both outputs are forward. A positive PWM does not guarantee wheel movement.
-ARC_ALIGN_LEFT_PWM = 30
-ARC_ALIGN_RIGHT_PWM = 30
+ARC_ALIGN_LEFT_PWM = 40
+ARC_ALIGN_RIGHT_PWM = 40
 ARC_ALIGN_STEP = 12
 
 # Simulate pickup and unloading (will be removed later)
 PICKUP_PAUSE_MS = 2000
 UNLOAD_PAUSE_MS = 2000
-
