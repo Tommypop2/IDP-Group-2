@@ -280,6 +280,19 @@ class Navigator:
                     return "ARRIVED"
                 if action == "STRAIGHT":
                     result = self.straight(values)
+                elif action == "REVERSE":
+                    if self.route == "GO_TO_DEPOT":
+                        # Depot is identified by the route's junction, NOT by 0000.
+                        self.stop()
+                        print("At Loading Area 4: simulated unloading")
+                        sleep_ms(cfg.UNLOAD_PAUSE_MS)
+                    result = self._reverse_until_junction(skip_current=True)
+                    if result == "MOVING":
+                        if self.route == "GO_TO_DEPOT" and self.index == len(actions):
+                            self.mode = "ARRIVED"
+                            return "ARRIVED"
+                        # Let the next route instruction handle this new junction.
+                        self.junction_ready = True
                 else:
                     result = self.turn(action)
                 self.last_junction = ticks_ms()
