@@ -7,6 +7,9 @@ import config as cfg
 from typing import Literal
 
 
+def clamp(a, b):
+    return max(-100, min(100, a)), max(-100, min(100, b))
+
 class Navigator:
     # ROUTES = {
     #      "GO_TO_PICKUP": ("LEFT", "STRAIGHT", "STRAIGHT", "LEFT", "STOP"),
@@ -14,17 +17,24 @@ class Navigator:
     #      "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     # }
     ROUTES = {
-       "GO_TO_PICKUP": (("STOP", "0000"),),
-    # "GO_TO_PICKUP": ("STRAIGHT", "LEFT", "STRAIGHT", "STRAIGHT", "LEFT", ("STOP", "0000")),
-       "GO_TO_DEPOT": ("LEFT", "RIGHT", ("STOP", "1111")),
-       "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
+        #    "GO_TO_PICKUP": (("STOP", "0000"),),
+        "GO_TO_PICKUP": (
+            "STRAIGHT",
+            "LEFT",
+            "STRAIGHT",
+            "STRAIGHT",
+            "LEFT",
+            ("STOP", "0000"),
+        ),
+        "GO_TO_DEPOT": ("LEFT", "RIGHT", ("STOP", "1111")),
+        "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     }
     mode: Literal["SEEKING", "FOLLOWING", "ARRIVED"]
     index: int
     """Index of the next action in the current route"""
     left_motor: Motor
     right_motor: Motor
-
+    has_turned_right = False
     def __init__(self, sensors, follower):
         self.sensors = sensors
         self.follower: LineFollower = follower
@@ -48,8 +58,15 @@ class Navigator:
 
     def _drive(self, left, right):
         # Arc turning always drives BOTH wheels forwards. (demonstrator advice)
-        self.left_motor.Forward(max(0, min(100, left)))
-        self.right_motor.Forward(max(0, min(100, right)))
+        left, right = clamp(left, right)
+        if left > 0:
+            self.left_motor.Forward(left)
+        else:
+            self.left_motor.Reverse(-left)
+        if right > 0:
+            self.right_motor.Forward(right)
+        else:
+            self.right_motor.Reverse(-right)
 
     def stop(self):
         self.follower.stop()
@@ -96,14 +113,19 @@ class Navigator:
 
     def turn(self, direction):
         """Make a forward arc, then align to the new white line."""
-        # self.left_motor.Forward(50)
-        # self.right_motor.Forward(50)
-        # sleep_ms(1200)
+        RIGHT_DRIVE = cfg.ARC_RIGHT_DRIVE
+        if direction == "RIGHT" and not self.has_turned_right:
+            print("Doing first right turn, so driving forward to avoid overshoot")
+            RIGHT_DRIVE = (50,-50)
+            self.has_turned_right = True
+            self.left_motor.Forward(50)
+            self.right_motor.Forward(50)
+            sleep_ms(1200)
         start = ticks_ms()
         departed = False
         aligning = False
         centered_at = None
-        arc_speeds = cfg.ARC_LEFT_DRIVE if direction == "LEFT" else cfg.ARC_RIGHT_DRIVE
+        arc_speeds = cfg.ARC_LEFT_DRIVE if direction == "LEFT" else RIGHT_DRIVE
         departure = ("0000", "1000") if direction == "LEFT" else ("0000", "0001")
         capture = (
             ("1100", "0100", "0110", "0010")

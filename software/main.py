@@ -44,7 +44,7 @@ def main():
                 # Drive both motors back for a bit to get onto line
                 navigator.left_motor.Reverse(40)
                 navigator.right_motor.Reverse(40)
-                sleep_ms(400)
+                sleep_ms(800)
                 result = navigator.reverse_to_junction("GO_TO_DEPOT")
                 if result != "MOVING":
                     print("Navigation stopped during reverse:", result)
