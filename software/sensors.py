@@ -41,3 +41,6 @@ class LineSensors:
             self.last_log_time = now
             print("IR:", values)
         return values
+    def bits(self):
+        """Current sensor readings as a 4-bit string"""
+        return "".join(str(v) for v in self.read())

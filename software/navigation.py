@@ -8,16 +8,16 @@ from typing import Literal
 
 
 class Navigator:
+    # ROUTES = {
+    #      "GO_TO_PICKUP": ("LEFT", "STRAIGHT", "STRAIGHT", "LEFT", "STOP"),
+    #      "GO_TO_DEPOT": ("LEFT", "RIGHT"),
+    #      "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
+    # }
     ROUTES = {
-         "GO_TO_PICKUP": ("LEFT", "STRAIGHT", "STRAIGHT", "LEFT"),
-         "GO_TO_DEPOT": ("LEFT", "RIGHT"),
-         "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
+       "GO_TO_PICKUP": (("STOP", "0000"),),
+       "GO_TO_DEPOT": ("LEFT", "RIGHT"),
+       "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     }
-    #ROUTES = {
-    #    "GO_TO_PICKUP": ("RIGHT",),
-    #    "GO_TO_DEPOT": ("LEFT", "RIGHT"),
-    #    "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
-    #}
     mode: Literal["SEEKING", "FOLLOWING", "ARRIVED"]
     index: int
     """Index of the next action in the current route"""
@@ -264,13 +264,21 @@ class Navigator:
             if ticks_diff(now, self.last_junction) >= cfg.JUNCTION_COOLDOWN_MS:
                 self.junction_ready = True
 
+        actions = self.ROUTES[self.route]  # type: ignore
+        action = actions[self.index]
+        # action_ahead = actions[self.index + 1] if self.index + 1 < len(actions) else None
+        print(actions, self.index, action, values, count, self.junction_ready)
+        # Check for STOP action
+        if isinstance(action, tuple) and action[0] == "STOP":
+            if "".join(str(v) for v in values) == action[1]:
+                self.stop()
+                self.mode = "ARRIVED"
+                return "ARRIVED"
         if count >= 3:
             if self.junction_ready:
-                actions = self.ROUTES[self.route]  # type: ignore
                 if self.index >= len(actions):
                     self.stop()
                     return "UNEXPECTED_JUNCTION"
-                action = actions[self.index]
                 self.index += 1
                 self.junction_ready = False
                 print(self.route, f"junction {self.index} -> {action}")
