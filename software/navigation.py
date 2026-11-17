@@ -26,7 +26,7 @@ class Navigator:
         # "STRAIGHT",
         # "LEFT",
         # ("STOP", "0000"),
-        "GO_TO_DEPOT": ("LEFT", "RIGHT", ("STOP", "1111")),
+        "GO_TO_DEPOT": ("LEFT", "TIGHT_RIGHT", ("STOP", "1111")),
         "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     }
     mode: Literal["SEEKING", "FOLLOWING", "ARRIVED"]
@@ -113,25 +113,28 @@ class Navigator:
         return "MOVING"
 
     def turn(self, direction):
-        """Make a forward arc, then align to the new white line."""
-        RIGHT_DRIVE = cfg.ARC_RIGHT_DRIVE
-        if direction == "RIGHT" and not self.has_turned_right:
-            print("Doing first right turn, so driving forward to avoid overshoot")
-            RIGHT_DRIVE = (50, -80)
-            self.has_turned_right = True
-            self.left_motor.Forward(80)
-            self.right_motor.Forward(80)
-            sleep_ms(900)
-            
+        """Make a normal arc or a tight turn, then align to the new white line."""
+        if direction not in ("LEFT", "RIGHT", "TIGHT_LEFT", "TIGHT_RIGHT"):
+            raise ValueError("Unknown turn direction: " + direction)
+        
+        tight = direction.startswith("TIGHT_")
+        side = "LEFT" if direction.endswith("LEFT") else "RIGHT"
+
         start = ticks_ms()
         departed = False
         aligning = False
         centered_at = None
-        arc_speeds = cfg.ARC_LEFT_DRIVE if direction == "LEFT" else RIGHT_DRIVE
-        departure = ("0000", "1000") if direction == "LEFT" else ("0000", "0001")
+        if tight:
+            self.left_motor.Forward(80)
+            self.right_motor.Forward(80)
+            sleep_ms(900)
+            arc_speeds = (-80, 50) if side == "LEFT" else (50, -80)
+        else:
+            arc_speeds = cfg.ARC_LEFT_DRIVE if side == "LEFT" else cfg.ARC_RIGHT_DRIVE
+        departure = ("0000", "1000") if side == "LEFT" else ("0000", "0001")
         capture = (
             ("1100", "0100", "0110", "0010")
-            if direction == "LEFT"
+            if side == "LEFT"
             else ("0011", "0010", "0110", "0100")
         )
         print("TURN", direction)
