@@ -1,4 +1,4 @@
-"""四个数字 IR 传感器：白线为 1、黑底为 0。"""
+"""Four digital IR sensors: white line = 1, black background = 0."""
 from typing import Literal
 
 from machine import Pin
@@ -7,25 +7,25 @@ from utime import ticks_ms, ticks_diff
 
 class LineSensors:
     def __init__(self, pins):
-        # 顺序固定为 [最左, 中左, 中右, 最右]。
+        # Fixed order: [far left, middle left, middle right, far right].
         self.sensors = []
         for pin in pins:
             self.sensors.append(Pin(pin, Pin.IN))
 
-        # 每 100 ms 保存一组，最多保留最近 30 组（约 3 秒）。
-        # history 只放在内存里，Pico 重启后会消失。
+        # Save one sample every 100 ms, keeping at most 30 samples (about 3 seconds).
+        # History is kept in memory only and is lost when the Pico restarts.
         self.history = []
         self.last_log_time = ticks_ms()
         self.last_white_direction = None
 
     def read(self):
-        # 所有导航判断只需要这组 values，不再额外重复读取。
+        # All navigation decisions use these values without additional sensor reads.
         values: list[Literal[0,1]] = []
         for sensor in self.sensors:
             values.append(sensor.value())
 
-        # 额外记录最近一次白线更靠近哪边，方便之后调试转弯。
-        # 全黑和左右对称的读数不会覆盖原来的方向。
+        # Track which side the white line was last closer to for turn debugging.
+        # All-black or left-right-symmetric readings do not overwrite that direction.
         left_score = 3 * values[0] + values[1]
         right_score = values[2] + 3 * values[3]
         if left_score > right_score:

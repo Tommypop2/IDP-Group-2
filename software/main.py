@@ -1,4 +1,4 @@
-"""Line Test：Start -> B1L -> Loading Area 4 -> Start。"""
+"""Line Test: Start -> B1L -> Loading Area 4 -> Start."""
 
 from typing import Literal
 
@@ -19,14 +19,14 @@ from navigation import Navigator
 
 
 def main():
-    # 接线来自 config.py，注意必须按真实 PicoBot 的电机方向和 IR 顺序接线。
+    # Wiring comes from config.py; match the actual PicoBot motor directions and IR sensor order.
     left_motor = Motor(LEFT_DIR, LEFT_PWM)
     right_motor = Motor(RIGHT_DIR, RIGHT_PWM)
     sensors = LineSensors(IR_PINS)
     follower = LineFollower(sensors, left_motor, right_motor)
     navigator = Navigator(sensors=sensors, follower=follower)
 
-    # 重要：车身位于 Start/Finish 方框内，车头朝地图上方（北）。
+    # Important: Place the robot inside the Start/Finish box, facing map north.
     # The route directions are defined in navigation.py.
     state: Literal[
         "GO_TO_PICKUP", "GO_TO_DEPOT", "RETURN_HOME", "PICKUP", "DROP", "FINISHED"
@@ -36,7 +36,7 @@ def main():
     try:
         while state != "FINISHED":
             if state == "PICKUP":
-                # 到 B1L 线路尽头：暂时用停车代替夹爪取货。
+                # At the end of the B1L line: temporarily stop instead of using the gripper to pick up.
                 follower.stop()
                 print("At B1L: simulated pickup")
                 sleep_ms(PICKUP_PAUSE_MS)
@@ -52,7 +52,7 @@ def main():
                 state = "GO_TO_DEPOT"
 
             elif state == "DROP":
-                # 到 Loading Area 4 线路尽头：停车代替卸货。
+                # At the end of the Loading Area 4 line: stop instead of unloading.
                 follower.stop()
                 print("At Loading Area 4: simulated unloading")
                 sleep_ms(UNLOAD_PAUSE_MS)
@@ -68,7 +68,7 @@ def main():
                 state = "RETURN_HOME"
 
             else:
-                # Navigator 负责路口计数、转弯以及正常循线。
+                # Navigator handles junction counting, turning, and regular line following.
                 result = navigator.update()
                 if result == "ARRIVED":
                     if state == "GO_TO_PICKUP":
@@ -82,7 +82,7 @@ def main():
                         sleep_ms(2500)
                         print("Back at Start/Finish")
                 elif result != "MOVING":
-                    # 一旦失线或超时，立即结束运行；finally 一定停止电机。
+                    # Stop running if the line is lost or a timeout occurs; finally always stops the motors.
                     print("Navigation stopped:", state, result)
                     break
                 sleep_ms(20)

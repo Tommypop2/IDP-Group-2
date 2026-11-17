@@ -1,5 +1,5 @@
 class Turner:
-    variables_from_old_while_loop
+    #variables_from_old_while_loop
     def update():
         pass
 turner = Turner()
@@ -16,4 +16,4 @@ while True:
         if turner.update() == "FINISHED":
             state = "FOLLOWING"
     if state == "ALIGNING":
-        # Aligning logic 
+        # Aligning logic
