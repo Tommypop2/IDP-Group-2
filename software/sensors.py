@@ -1,5 +1,6 @@
 """Line sensors for navigation and touch, distance and Hall readings for the gripper."""
 from typing import Literal
+import config as cfg
 
 from machine import Pin
 from utime import ticks_ms, ticks_diff
@@ -47,38 +48,40 @@ class LineSensors:
 
 
 class GripperSensors:
-    """Read the gripper sensors using a configured touch pin, VL53L0X and Hall ADC."""
+    """Read side-facing distances, jaw contact and the pickup Hall sensor."""
 
-    def __init__(self, touch_pin, distance_sensor, hall_adc):
+    def __init__(self, touch_pin, left_distance_sensor, right_distance_sensor, hall_adc):
         self.touch_pin = touch_pin
-        self.distance_sensor = distance_sensor
+        self.left_distance_sensor = left_distance_sensor
+        self.right_distance_sensor = right_distance_sensor
         self.hall_adc = hall_adc
-
-        # Use read_hall() with known poles to choose the north and south thresholds.
-        self.north_threshold = 38000 # not the actual value
-        self.south_threshold = 28000 # not the actual value
 
     def read_touch(self):
         """Return 1 when the jaw touches the package, or 0 otherwise."""
         return self.touch_pin.value()
 
-    def read_distance(self):
-        """Return one distance reading from the VL53L0X in millimetres."""
-        return self.distance_sensor.read()
+    def read_left_distance(self):
+        """Return the distance in mm on the left side of the vehicle."""
+        return self.left_distance_sensor.read()
+
+    def read_right_distance(self):
+        """Return the distance in mm on the right side of the vehicle."""
+        return self.right_distance_sensor.read()
 
     def read_hall(self):
         """Return the raw Hall ADC reading (0 to 65535), as in the Hall test."""
         return self.hall_adc.read_u16()
 
     def read_pole(self):
-        """Return NORTH or SOUTH, or UNKNOWN if thresholds are unset, equal or inconclusive."""
-        north = self.north_threshold
-        south = self.south_threshold
+        """Classify a known object only when stopped close to it at pickup."""
+        north = cfg.HALL_NORTH_MIN
+        south = cfg.HALL_SOUTH_MAX
+        if north is None or south is None or south >= north:
+            return "UNKNOWN"
 
         reading = self.read_hall()
         if reading >= north:
             return "NORTH"
         if reading <= south:
             return "SOUTH"
-        else:
-            return "UNKNOWN"
+        return "DISTRACTOR"

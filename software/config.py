@@ -70,14 +70,12 @@ PICKUP_PAUSE_MS = 2000
 UNLOAD_PAUSE_MS = 2000
 
 
-# Gripper servo GPIO pins.
+# Jaw servo: set the GPIO pin and the two measured angles (degrees).
 JAW_SERVO_PIN = None
-LIFT_SERVO_PIN = None
-
-# Four target angles in degrees. Replace None with measured values before use.
 JAW_OPEN_ANGLE = None
 JAW_CLOSE_ANGLE = None
-LIFT_TARGET_BY_LEVEL = {
-    1: None,  # Lift at level 1
-    2: None,  # Lift at level 2
-}
+
+# Measure at the stopped pickup position with N, S and a non-magnetic object.
+# For this mounting, verify that north reads high and south reads low.
+HALL_NORTH_MIN = None
+HALL_SOUTH_MAX = None

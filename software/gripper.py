@@ -1,23 +1,19 @@
-"""Package pickup and release mechanism interfaces."""
-
-from machine import Pin, PWM
+"""Jaw commands for main. The state records a command, not a measured position."""
 
 
 class Gripper:
-    def __init__(self, sensors):
-        pass
+    def __init__(self, motor):
+        self.motor = motor
+        self.state = "IDLE"
 
-    def begin_pickup(self, rack_level):
-        pass
-
-    def update_pickup(self):
-        pass
+    def begin_pickup(self):
+        """Call once when main decides to pick up the package."""
+        self.motor.close_jaw()
+        self.state = "CLOSE_REQUESTED"
+        return self.state
 
     def begin_drop(self):
-        pass
-
-    def update_drop(self):
-        pass
-
-    def stop(self):
-        pass
+        """Call once when main decides to release the package."""
+        self.motor.open_jaw()
+        self.state = "OPEN_REQUESTED"
+        return self.state
