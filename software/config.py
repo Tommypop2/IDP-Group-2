@@ -68,3 +68,16 @@ ARC_ALIGN_STEP = 24
 # Simulate pickup and unloading (will be removed later)
 PICKUP_PAUSE_MS = 2000
 UNLOAD_PAUSE_MS = 2000
+
+
+# Gripper servo GPIO pins.
+JAW_SERVO_PIN = None
+LIFT_SERVO_PIN = None
+
+# Four target angles in degrees. Replace None with measured values before use.
+JAW_OPEN_ANGLE = None
+JAW_CLOSE_ANGLE = None
+LIFT_TARGET_BY_LEVEL = {
+    1: None,  # Lift at level 1
+    2: None,  # Lift at level 2
+}

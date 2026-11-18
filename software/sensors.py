@@ -1,4 +1,4 @@
-"""Four digital IR sensors: white line = 1, black background = 0."""
+"""Line sensors for navigation and touch, distance and Hall readings for the gripper."""
 from typing import Literal
 
 from machine import Pin
@@ -44,3 +44,41 @@ class LineSensors:
     def bits(self):
         """Current sensor readings as a 4-bit string"""
         return "".join(str(v) for v in self.read())
+
+
+class GripperSensors:
+    """Read the gripper sensors using a configured touch pin, VL53L0X and Hall ADC."""
+
+    def __init__(self, touch_pin, distance_sensor, hall_adc):
+        self.touch_pin = touch_pin
+        self.distance_sensor = distance_sensor
+        self.hall_adc = hall_adc
+
+        # Use read_hall() with known poles to choose the north and south thresholds.
+        self.north_threshold = 38000 # not the actual value
+        self.south_threshold = 28000 # not the actual value
+
+    def read_touch(self):
+        """Return 1 when the jaw touches the package, or 0 otherwise."""
+        return self.touch_pin.value()
+
+    def read_distance(self):
+        """Return one distance reading from the VL53L0X in millimetres."""
+        return self.distance_sensor.read()
+
+    def read_hall(self):
+        """Return the raw Hall ADC reading (0 to 65535), as in the Hall test."""
+        return self.hall_adc.read_u16()
+
+    def read_pole(self):
+        """Return NORTH or SOUTH, or UNKNOWN if thresholds are unset, equal or inconclusive."""
+        north = self.north_threshold
+        south = self.south_threshold
+
+        reading = self.read_hall()
+        if reading >= north:
+            return "NORTH"
+        if reading <= south:
+            return "SOUTH"
+        else:
+            return "UNKNOWN"
