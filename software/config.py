@@ -30,11 +30,15 @@ REVERSE_OVERSHOOT_FACTOR = 0.50
 # Maximum time to reverse from a rack/loading spur to the four-white junction.
 REVERSE_TIMEOUT_MS = 600000
 
-# Minimum time included in a straight junction crossing.
-JUNCTION_CENTER_MS = 200
 
-# Ignore repeated readings from the same junction for a short period
+# Default cooldown before the first route action (existing value).
 JUNCTION_COOLDOWN_MS = 350
+
+# Cooldown measured from the end of each junction manoeuvre.
+# Turns need a longer interval to avoid re-triggering on nearby branches;
+# straight crossings need a shorter interval to count closely spaced junctions.
+TURN_JUNCTION_COOLDOWN_MS = 5000
+STRAIGHT_JUNCTION_COOLDOWN_MS = 100
 
 # Maximum search time before considering out of the line, preventing infinte loop
 SEARCH_TIMEOUT_MS = 2000
@@ -43,7 +47,7 @@ SEARCH_TIMEOUT_MS = 2000
 LINE_RECOVERY_MS = 650
 STRAIGHT_CROSS_TIMEOUT_MS = 2000
 # Wait until the car passes through the junction before accepting an exit line.
-STRAIGHT_MIN_MS = 800
+STRAIGHT_MIN_MS = 100
 
 # Forward arc commands: (left PWM %, right PWM %).
 # Trials 2026-11-12: LEFT passed with 120 ms alignment; RIGHT passed with 60 ms.

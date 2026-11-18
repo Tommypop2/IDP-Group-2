@@ -1,0 +1,136 @@
+"""Step-by-step turning controller used by the navigation state machine.
+
+The original turning routine performed the whole manoeuvre inside one blocking
+loop. This class retains the same motor commands, IR patterns, timings and
+completion conditions, but stores the loop variables between ``update()`` calls.
+
+``TURNING`` and ``ALIGNING`` are the two phases exposed to ``Navigator``.
+Line-following corrections during alignment still belong to ``LineFollower``
+and the existing navigation recovery helpers.
+"""
+
+from utime import ticks_ms, ticks_diff
+import config as cfg
+
+
+class Turner:
+    """Execute one left/right turn across repeated navigation updates.
+
+    A ``Navigator`` provides the existing sensors, motors and alignment helpers.
+    The controller does not own route decisions or add new mission states.
+    """
+
+    def __init__(self, navigator):
+        self.navigator = navigator
+        self.direction = None
+        self.side = None
+        self.started = None
+        self.departed = False
+        self.aligning = False
+        self.centered_at = None
+        self.arc_speeds = None
+        self.departure = ()
+        self.capture = ()
+        self.last_bits = ""
+        self.last_elapsed = 0
+        self.pre_driving = False
+
+    def begin(self, direction):
+        """Select the existing arc parameters and initialise one turn.
+
+        LEFT and RIGHT use the calibrated forward arcs in ``config.py``.
+        TIGHT_LEFT and TIGHT_RIGHT retain the existing 900 ms forward approach,
+        followed by the original signed wheel-speed pairs. The 900 ms period
+        is now checked in update() instead of blocking the entire program.
+        A negative speed is handled as reverse by ``Navigator._drive``.
+
+        The timer intentionally starts before the tight-turn approach, matching
+        the original implementation's total turn timeout.
+        """
+        if direction not in ("LEFT", "RIGHT", "TIGHT_LEFT", "TIGHT_RIGHT"):
+            raise ValueError("Unknown turn direction: " + direction)
+
+        tight = direction.startswith("TIGHT_")
+        self.direction = direction
+        self.side = "LEFT" if direction.endswith("LEFT") else "RIGHT"
+        self.started = ticks_ms()
+        self.departed = False
+        self.aligning = False
+        self.centered_at = None
+        self.last_bits = ""
+        self.last_elapsed = 0
+        self.pre_driving = tight
+
+        if tight:
+            self.navigator.left_motor.Forward(80)
+            self.navigator.right_motor.Forward(80)
+            self.arc_speeds = (-80, 50) if self.side == "LEFT" else (50, -80)
+        else:
+            self.arc_speeds = (
+                cfg.ARC_LEFT_DRIVE if self.side == "LEFT" else cfg.ARC_RIGHT_DRIVE
+            )
+
+        # ``departure`` means the robot has observed a pattern indicating that
+        # it has started leaving the original junction. ``capture`` represents
+        # possible sightings of the new branch. Both sets are unchanged from
+        # the previous Navigator.turn implementation.
+        self.departure = (
+            ("0000", "1000") if self.side == "LEFT" else ("0000", "0001")
+        )
+        self.capture = (
+            ("1100", "0100", "0110", "0010")
+            if self.side == "LEFT"
+            else ("0011", "0010", "0110", "0100")
+        )
+        if not tight:
+            print("TURN", direction)
+
+    def update(self):
+        """Advance one control-loop step.
+
+        Returns TURNING while searching for the new branch, ALIGNING after
+        capture, FINISHED once the central sensors see the line, or TURN_FAILED
+        if the unchanged turn timeout expires. The surrounding loop supplies
+        the original 20 ms cadence instead of sleeping inside this method.
+        """
+        if ticks_diff(ticks_ms(), self.started) >= cfg.ARC_TIMEOUT_MS:
+            print("TURN timeout", self.direction, self.last_bits, self.last_elapsed)
+            self.navigator.stop()
+            return "TURN_FAILED"
+
+        if self.pre_driving:
+            # Keep both motors at Forward(80) for the original 900 ms. No IR
+            # readings or arc commands occurred during the old sleep either.
+            if ticks_diff(ticks_ms(), self.started) < 900:
+                return "TURNING"
+            self.pre_driving = False
+            print("TURN", self.direction)
+
+        values = self.navigator.sensors.read()
+        bits = "".join(str(v) for v in values)
+        elapsed = ticks_diff(ticks_ms(), self.started)
+        self.last_bits = bits
+        self.last_elapsed = elapsed
+
+        if not self.aligning:
+            # Keep turning until both the departure and branch-capture
+            # conditions have been seen, after the minimum turn duration.
+            self.navigator._drive(*self.arc_speeds)
+            if bits in self.departure:
+                self.departed = True
+            if self.departed and elapsed >= cfg.ARC_MIN_MS and bits in self.capture:
+                self.aligning = True
+                print("TURN line_captured", bits)
+                return "ALIGNING"
+            return "TURNING"
+
+        # The capture phase is over. Reuse the original low-speed alignment
+        # helpers and finish on either 0110 (centred line) or 1111 (wide line).
+        self.navigator._remember_side(values)
+        self.navigator._search(turning=True)
+        if bits == "0110" or bits == "1111":
+            self.navigator.follower.update(values)
+            return "FINISHED"
+
+        self.centered_at = None
+        return "ALIGNING"
