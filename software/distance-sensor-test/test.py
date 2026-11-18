@@ -39,6 +39,6 @@ while True:
         print("Distance: {} mm".format(tof.read()))
     except OSError as e:
         print("I2C error:", e)
-    except RuntimeError as e:  # driver TimeoutError
+    except RuntimeError as e:  # drivmmer TimeoutError
         print("Timeout:", e)
     sleep_ms(100)
