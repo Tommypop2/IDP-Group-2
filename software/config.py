@@ -68,7 +68,16 @@ JAW_SERVO_PIN = None
 JAW_OPEN_ANGLE = None
 JAW_CLOSE_ANGLE = None
 
+# Lift servo: upper is shared by raised pickup and transport; lower is for ground pickup.
+LIFT_SERVO_PIN = None
+LIFT_UPPER_ANGLE = None
+LIFT_LOWER_ANGLE = None
+
 # Measure at the stopped pickup position with N, S and a non-magnetic object.
 # For this mounting, verify that north reads high and south reads low.
 HALL_NORTH_MIN = None
 HALL_SOUTH_MAX = None
+
+# Inclusive object distance range at a junction (mm). Set both after testing.
+JUNCTION_OBJECT_MIN_MM = None  # Exclude the nearer wall.
+JUNCTION_OBJECT_MAX_MM = None  # Exclude distant returns.
