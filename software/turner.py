@@ -25,6 +25,7 @@ class Turner:
         self.direction = None
         self.side = None
         self.started = None
+        self.arc_started = None
         self.departed = False
         self.aligning = False
         self.centered_at = None
@@ -44,8 +45,9 @@ class Turner:
         is now checked in update() instead of blocking the entire program.
         A negative speed is handled as reverse by ``Navigator._drive``.
 
-        The timer intentionally starts before the tight-turn approach, matching
-        the original implementation's total turn timeout.
+        The overall timeout starts before the tight-turn approach, matching
+        the original implementation. The tight arc's minimum capture timer
+        starts after that approach, so the 900 ms does not count toward it.
         """
         if direction not in ("LEFT", "RIGHT", "TIGHT_LEFT", "TIGHT_RIGHT"):
             raise ValueError("Unknown turn direction: " + direction)
@@ -54,6 +56,7 @@ class Turner:
         self.direction = direction
         self.side = "LEFT" if direction.endswith("LEFT") else "RIGHT"
         self.started = ticks_ms()
+        self.arc_started = None if tight else self.started
         self.departed = False
         self.aligning = False
         self.centered_at = None
@@ -104,6 +107,7 @@ class Turner:
             if ticks_diff(ticks_ms(), self.started) < 900:
                 return "TURNING"
             self.pre_driving = False
+            self.arc_started = ticks_ms()
             print("TURN", self.direction)
 
         values = self.navigator.sensors.read()
@@ -114,11 +118,24 @@ class Turner:
 
         if not self.aligning:
             # Keep turning until both the departure and branch-capture
-            # conditions have been seen, after the minimum turn duration.
+            # conditions have been seen, after the relevant minimum arc time.
             self.navigator._drive(*self.arc_speeds)
             if bits in self.departure:
                 self.departed = True
-            if self.departed and elapsed >= cfg.ARC_MIN_MS and bits in self.capture:
+            arc_elapsed = ticks_diff(ticks_ms(), self.arc_started)
+            min_arc_ms = (
+                cfg.TIGHT_ARC_MIN_MS
+                if self.direction.startswith("TIGHT_")
+                else cfg.ARC_MIN_MS
+            )
+            if self.direction.startswith("TIGHT_"):
+                actions = self.navigator.ROUTES[self.navigator.route]
+                if (
+                    self.navigator.index < len(actions)
+                    and actions[self.navigator.index] == ("STOP", "1111")
+                ):
+                    min_arc_ms = 400
+            if self.departed and arc_elapsed >= min_arc_ms and bits in self.capture:
                 self.aligning = True
                 print("TURN line_captured", bits)
                 return "ALIGNING"

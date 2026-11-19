@@ -8,7 +8,7 @@ RIGHT_PWM = 6
 
 # Sensor order: physical left to right. Outer pins checked on 2026-11-12.
 # Physical pins 32 and 34 are GPIO27 and GPIO28.
-IR_PINS = [22, x, x, 27]
+IR_PINS = [22, 27, 21, 26]
 
 # Default forward command for navigation.
 BASE_SPEED = 70
@@ -28,7 +28,7 @@ REVERSE_OVERSHOOT_MS = 150
 REVERSE_OVERSHOOT_FACTOR = 0.50
 
 # Maximum time to reverse from a rack/loading spur to the four-white junction.
-REVERSE_TIMEOUT_MS = 100000
+REVERSE_TIMEOUT_MS = 600000
 
 # Minimum time included in a straight junction crossing.
 JUNCTION_CENTER_MS = 200
@@ -40,7 +40,7 @@ SEARCH_TIMEOUT_MS = 2000
 LINE_RECOVERY_MS = 650
 STRAIGHT_CROSS_TIMEOUT_MS = 2000
 # Wait until the car passes through the junction before accepting an exit line.
-STRAIGHT_MIN_MS = 40
+STRAIGHT_MIN_MS = 60
 
 # Forward arc commands: (left PWM %, right PWM %).
 # Trials 2026-11-12: LEFT passed with 120 ms alignment; RIGHT passed with 60 ms.
@@ -48,27 +48,19 @@ STRAIGHT_MIN_MS = 40
 # This is a PWM command ratio, not a measured wheel-speed ratio.
 ARC_LEFT_DRIVE = (20.79, 90)
 ARC_RIGHT_DRIVE = (90, 20.79)
-ARC_MIN_MS = 700  # Earliest line capture, NOT a timed turn-completion command.
+ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
+# Minimum actual arc duration for TIGHT_LEFT/TIGHT_RIGHT, counted AFTER
+# their existing 900 ms forward approach rather than from turn start.
+TIGHT_ARC_MIN_MS = 1500
 ARC_ALIGN_MS = 60
-ARC_TIMEOUT_MS = 5000
+ARC_TIMEOUT_MS = 500000
 
 # Initial low-speed alignment settings; calibrate on the actual chassis.
 # Both outputs are forward. A positive PWM does not guarantee wheel movement.
 ARC_ALIGN_LEFT_PWM = 60
 ARC_ALIGN_RIGHT_PWM = 60
-ARC_ALIGN_STEP = 24
+ARC_ALIGN_STEP = 32
 
 # Simulate pickup and unloading (will be removed later)
 PICKUP_PAUSE_MS = 2000
 UNLOAD_PAUSE_MS = 2000
-
-
-# Jaw servo: set the GPIO pin and the two measured angles (degrees).
-JAW_SERVO_PIN = None
-JAW_OPEN_ANGLE = None
-JAW_CLOSE_ANGLE = None
-
-# Measure at the stopped pickup position with N, S and a non-magnetic object.
-# For this mounting, verify that north reads high and south reads low.
-HALL_NORTH_MIN = None
-HALL_SOUTH_MAX = None

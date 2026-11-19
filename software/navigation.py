@@ -16,13 +16,13 @@ def clamp(a, b):
 
 class Navigator:
     ROUTES = {
-        # "GO_TO_PICKUP": (("STOP", "0000"),),
+        #"GO_TO_PICKUP": ("STRAIGHT","STRAIGHT","LEFT",("STOP", "0000"),),
         "GO_TO_PICKUP": (
             "STRAIGHT", "LEFT", "STRAIGHT", "STRAIGHT",
-            "STRAIGHT", "STRAIGHT", "LEFT", ("STOP", "0000"),
+            "STRAIGHT", "STRAIGHT", "STRAIGHT", "LEFT", ("STOP", "0000"),
         ),
         "GO_TO_DEPOT": (
-            "LEFT", "STRAIGHT", "STRAIGHT", "TIGHT_RIGHT", ("STOP", "1111"),
+            "TIGHT_LEFT", "STRAIGHT", "STRAIGHT", "STRAIGHT", "TIGHT_RIGHT", ("STOP", "1111"),
         ),
         "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     }
@@ -189,12 +189,18 @@ class Navigator:
 
         # action_ahead = actions[self.index + 1] if self.index + 1 < len(actions) else None
         print(actions, self.index, action, values, count, self.junction_ready)
-        # Check for STOP action
+        # Handle a sensor-triggered STOP without treating it as a turn.
         if isinstance(action, tuple) and action[0] == "STOP":
             if "".join(str(v) for v in values) == action[1]:
                 self.stop()
                 self.mode = "ARRIVED"
                 return "ARRIVED"
+            # Keep moving until the exact STOP sensor pattern is detected.
+            # A three-white junction is not a turn instruction here.
+            if count >= 3:
+                self._drive(cfg.BASE_SPEED, cfg.BASE_SPEED)
+                return "MOVING"
+            return self._follow_or_recover(values, now)
         if count >= 3:
             if self.junction_ready:
                 if self.index >= len(actions):
