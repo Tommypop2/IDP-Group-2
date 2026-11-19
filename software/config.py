@@ -68,6 +68,10 @@ JAW_SERVO_PIN = None
 JAW_OPEN_ANGLE = None
 JAW_CLOSE_ANGLE = None
 
+# Gripper sensor pins.
+JAW_TOUCH_PIN = None
+HALL_ADC_PIN = 28
+
 # Lift servo: upper is shared by raised pickup and transport; lower is for ground pickup.
 LIFT_SERVO_PIN = None
 LIFT_UPPER_ANGLE = None
