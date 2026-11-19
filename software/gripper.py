@@ -9,54 +9,67 @@ class Gripper:
         self.sensors = sensors
         self.state = "IDLE"
         self.cargo_pole = None
+        self.pickup_level = None
 
     def check_cargo(self):
-        """Return (left_has_cargo, right_has_cargo) for the configured distance range. e.g. (True, False) if only the left sensor sees a cargo object."""
+        """Return (left_has_cargo, right_has_cargo, level) from one junction scan."""
         min_mm = config.JUNCTION_OBJECT_MIN_MM
         max_mm = config.JUNCTION_OBJECT_MAX_MM
+        left_mm = self.sensors.read_left_distance()
+        right_mm = self.sensors.read_right_distance()
 
-        left_distance = self.sensors.read_left_distance()
-        right_distance = self.sensors.read_right_distance()
-        left_has_cargo = False
-        right_has_cargo = False
+        left_has_cargo = min_mm <= left_mm <= max_mm
+        right_has_cargo = min_mm <= right_mm <= max_mm
+        # Only level 1 has a wall closer than the cargo range.
+        if left_mm < min_mm or right_mm < min_mm:
+            level = 1
+        else:
+            level = 2
+        return left_has_cargo, right_has_cargo, level
 
-        if min_mm <= left_distance <= max_mm:
-            left_has_cargo = True
-        if min_mm <= right_distance <= max_mm:
-            right_has_cargo = True
+    def _set_lift_level(self, level):
+        if level == 1:
+            self.motor.lift_up()
+        else:
+            self.motor.lift_down()
 
-        return left_has_cargo, right_has_cargo
+    def begin_pickup(self, level):
+        """Set the lift height (1: raised, 2: ground), then read Hall immediately."""
+        self.pickup_level = level
+        self._set_lift_level(level)
 
-    def begin_pickup(self):
-        """Read Hall once and close the jaw for a north or south package."""
+        self.cargo_pole = None
         pole = self.sensors.read_pole()
         if pole in ("NORTH", "SOUTH"):
             self.cargo_pole = pole
             self.motor.close_jaw()
             self.state = "GRIPPING"
         else:
-            self.state = pole  # DISTRACTOR: leave the jaw open.
-
+            if self.pickup_level == 2:
+                self.motor.lift_up()
+            self.pickup_level = None
+            self.state = pole
         return self.state
 
-    def begin_drop(self):
-        """Main calls this once at the depot."""
+    def begin_drop(self, level):
+        """Command the drop height, then open the jaw without waiting."""
+        self._set_lift_level(level)
         self.motor.open_jaw()
         self.state = "RELEASING"
-        self.cargo_pole = None
         return self.state
 
     def update(self):
-        """Return (state, pole). Only a completed pickup includes a pole."""
-        if self.state == "GRIPPING":
-            if self.sensors.read_touch() == 1:
-                self.state = "COMPLETE"
+        """Use touch, not lift position, to report completion to main."""
+        if self.state == "GRIPPING" and self.sensors.read_touch() == 1:
+            if self.pickup_level == 2:
+                self.motor.lift_up()
+            self.pickup_level = None
+            self.state = "COMPLETE"
 
-        elif self.state == "RELEASING":
-            if self.sensors.read_touch() == 0:
-                self.state = "COMPLETE"
+        elif self.state == "RELEASING" and self.sensors.read_touch() == 0:
+            self.cargo_pole = None
+            self.state = "COMPLETE"
 
         if self.state == "COMPLETE":
             return self.state, self.cargo_pole
-        else:
-            return self.state, None
+        return self.state, None
