@@ -59,7 +59,6 @@ class Navigator:
         self.index = 0
         self.mode = "SEEKING"
         self.started = ticks_ms()
-        self.last_junction = self.started
         self.junction_ready = True
         self.lost_since = None
         self.last_side = 0
@@ -81,12 +80,11 @@ class Navigator:
         self.follower.stop()
 
     def record_turn_end(self):
-        """Record action completion; cooldown depends on the NEXT route action."""
-        self.last_junction = ticks_ms()
+        """Clear the recovery timer when a turn finishes."""
         self.lost_since = None
 
     def record_straight_end(self):
-        """Record straight completion without storing a permanent cooldown."""
+        """Clear the recovery timer when a straight crossing finishes."""
         self.record_turn_end()
 
     def _remember_side(self, values):
@@ -184,18 +182,10 @@ class Navigator:
         actions = self.ROUTES[self.route]  # type: ignore
         action = actions[self.index]
 
-        # Choose the cooldown for the NEXT instruction, not the action that
-        # just finished. In particular, a previous turn must not make the
-        # following STRAIGHT inherit a five-second cooldown.
+        # Re-arm junction detection after the sensors return to an ordinary
+        # one- or two-white line. No time-based junction cooldown is applied.
         if not self.junction_ready and 0 < count <= 2:
-            if action == "STRAIGHT":
-                cooldown_ms = cfg.STRAIGHT_JUNCTION_COOLDOWN_MS
-            elif action in ("LEFT", "RIGHT", "TIGHT_LEFT", "TIGHT_RIGHT"):
-                cooldown_ms = cfg.TURN_JUNCTION_COOLDOWN_MS
-            else:
-                cooldown_ms = cfg.JUNCTION_COOLDOWN_MS
-            if ticks_diff(now, self.last_junction) >= cooldown_ms:
-                self.junction_ready = True
+            self.junction_ready = True
 
         # action_ahead = actions[self.index + 1] if self.index + 1 < len(actions) else None
         print(actions, self.index, action, values, count, self.junction_ready)
