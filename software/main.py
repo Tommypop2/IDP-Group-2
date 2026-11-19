@@ -1,6 +1,7 @@
 """Line Test: Start -> B1L -> Loading Area 4 -> Start."""
 
 from typing import Literal
+from machine import ADC, Pin
 
 from utime import ticks_ms, ticks_diff, sleep_ms
 from config import (
@@ -9,11 +10,13 @@ from config import (
     RIGHT_DIR,
     RIGHT_PWM,
     IR_PINS,
-    PICKUP_PAUSE_MS,
-    UNLOAD_PAUSE_MS,
+    JAW_SERVO_PIN,
+    JAW_TOUCH_PIN,
+    HALL_ADC_PIN,
 )
-from motor import Motor
-from sensors import LineSensors
+from motor import Motor, ServoMotor
+from sensors import LineSensors, GripperSensors
+from gripper import Gripper
 from line_follow import LineFollower
 from navigation import Navigator
 
@@ -25,6 +28,16 @@ def main():
     sensors = LineSensors(IR_PINS)
     follower = LineFollower(sensors, left_motor, right_motor)
     navigator = Navigator(sensors=sensors, follower=follower)
+
+    jaw_motor = ServoMotor(JAW_SERVO_PIN)
+    gripper_sensors = GripperSensors(
+        touch_pin=Pin(JAW_TOUCH_PIN, Pin.IN),
+        left_distance_sensor=None,
+        right_distance_sensor=None,
+        hall_adc=ADC(Pin(HALL_ADC_PIN)),
+    )
+    gripper = Gripper(jaw_motor, gripper_sensors)
+    cargo_pole = None
 
     # Important: Place the robot inside the Start/Finish box, facing map north.
     # The route directions are defined in navigation.py.
@@ -40,7 +53,6 @@ def main():
     finish_started = None
 
     try:
-        # The only long-running loop in the program. Every controller runs at
         # most one control step per iteration, leaving room for future LED or
         # gripper updates here even during a turn, crossing, reverse or pause.
         while True:
@@ -50,20 +62,30 @@ def main():
 
             if state == "PICKUP":
                 if mission_phase is None:
-                    # Exactly the original simulated pickup: stop first,
-                    # announce the location, and wait PICKUP_PAUSE_MS.
                     follower.stop()
-                    print("At B1L: simulated pickup")
-                    mission_phase = "PAUSE"
+                    result = gripper.begin_pickup()
+                    if result == "GRIPPING":
+                        mission_phase = "WAIT_GRIP"
+                    elif result == "DISTRACTOR":
+                        cargo_pole = None
+                        mission_phase = "START_BACK_OUT"
+                    else:
+                        print("Pickup stopped:", result)
+                        break
+                elif mission_phase == "WAIT_GRIP":
+                    result, pole = gripper.update()
+                    if result == "COMPLETE":
+                        cargo_pole = pole
+                        mission_phase = "START_BACK_OUT"
+                    elif result != "GRIPPING":
+                        print("Pickup stopped:", result)
+                        break
+
+                if mission_phase == "START_BACK_OUT":
+                    navigator.left_motor.Reverse(40)
+                    navigator.right_motor.Reverse(40)
                     phase_started = ticks_ms()
-                elif mission_phase == "PAUSE":
-                    if ticks_diff(now, phase_started) >= PICKUP_PAUSE_MS:
-                        # Original initial back-out: both motors reverse 40
-                        # for 800 ms before sensor-guided reversing begins.
-                        navigator.left_motor.Reverse(40)
-                        navigator.right_motor.Reverse(40)
-                        mission_phase = "BACK_OUT"
-                        phase_started = ticks_ms()
+                    mission_phase = "BACK_OUT"
                 elif mission_phase == "BACK_OUT":
                     if ticks_diff(now, phase_started) >= 800:
                         navigator.reverse_to_junction("GO_TO_DEPOT")
@@ -71,6 +93,11 @@ def main():
                 elif mission_phase == "REVERSING":
                     result = navigator.reverser.update()
                     if result == "FINISHED":
+                        if cargo_pole is None:
+                            # Back on the line. This test has no second pickup branch.
+                            print("Distractor skipped; fixed-route test finished")
+                            break
+                        print("Carrying", cargo_pole, "to Loading Area 4")
                         state = "GO_TO_DEPOT"
                         mission_phase = None
                     elif result != "MOVING":
@@ -80,17 +107,19 @@ def main():
             elif state == "DROP":
                 if mission_phase is None:
                     follower.stop()
-                    print("At Loading Area 4: simulated unloading")
-                    mission_phase = "PAUSE"
-                    phase_started = ticks_ms()
-                elif mission_phase == "PAUSE":
-                    if ticks_diff(now, phase_started) >= UNLOAD_PAUSE_MS:
-                        # Preserve the different left/right back-out speeds
-                        # and the original 1500 ms open-loop reverse period.
+                    gripper.begin_drop()
+                    mission_phase = "WAIT_RELEASE"
+                elif mission_phase == "WAIT_RELEASE":
+                    result, _ = gripper.update()
+                    if result == "COMPLETE":
+                        cargo_pole = None
                         navigator.left_motor.Reverse(40)
                         navigator.right_motor.Reverse(50)
                         mission_phase = "BACK_OUT"
                         phase_started = ticks_ms()
+                    elif result != "RELEASING":
+                        print("Drop stopped:", result)
+                        break
                 elif mission_phase == "BACK_OUT":
                     if ticks_diff(now, phase_started) >= 1500:
                         navigator.reverse_to_junction("RETURN_HOME")

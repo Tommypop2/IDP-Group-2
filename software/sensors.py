@@ -76,8 +76,6 @@ class GripperSensors:
         """Classify a known object only when stopped close to it at pickup."""
         north = cfg.HALL_NORTH_MIN
         south = cfg.HALL_SOUTH_MAX
-        if north is None or south is None or south >= north:
-            return "UNKNOWN"
 
         reading = self.read_hall()
         if reading >= north:
