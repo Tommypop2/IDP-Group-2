@@ -1,5 +1,6 @@
-"""Four digital IR sensors: white line = 1, black background = 0."""
+"""Line sensors for navigation and touch, distance and Hall readings for the gripper."""
 from typing import Literal
+import config as cfg
 
 from machine import Pin
 from utime import ticks_ms, ticks_diff
@@ -44,3 +45,43 @@ class LineSensors:
     def bits(self):
         """Current sensor readings as a 4-bit string"""
         return "".join(str(v) for v in self.read())
+
+
+class GripperSensors:
+    """Read side-facing distances, jaw contact and the pickup Hall sensor."""
+
+    def __init__(self, touch_pin, left_distance_sensor, right_distance_sensor, hall_adc):
+        self.touch_pin = touch_pin
+        self.left_distance_sensor = left_distance_sensor
+        self.right_distance_sensor = right_distance_sensor
+        self.hall_adc = hall_adc
+
+    def read_touch(self):
+        """Return 1 when the jaw touches the package, or 0 otherwise."""
+        return self.touch_pin.value()
+
+    def read_left_distance(self):
+        """Return the distance in mm on the left side of the vehicle."""
+        return self.left_distance_sensor.read()
+
+    def read_right_distance(self):
+        """Return the distance in mm on the right side of the vehicle."""
+        return self.right_distance_sensor.read()
+
+    def read_hall(self):
+        """Return the raw Hall ADC reading (0 to 65535), as in the Hall test."""
+        return self.hall_adc.read_u16()
+
+    def read_pole(self):
+        """Classify a known object only when stopped close to it at pickup."""
+        north = cfg.HALL_NORTH_MIN
+        south = cfg.HALL_SOUTH_MAX
+        if north is None or south is None or south >= north:
+            return "UNKNOWN"
+
+        reading = self.read_hall()
+        if reading >= north:
+            return "NORTH"
+        if reading <= south:
+            return "SOUTH"
+        return "DISTRACTOR"

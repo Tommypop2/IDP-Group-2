@@ -61,3 +61,14 @@ ARC_ALIGN_STEP = 24
 # Simulate pickup and unloading (will be removed later)
 PICKUP_PAUSE_MS = 2000
 UNLOAD_PAUSE_MS = 2000
+
+
+# Jaw servo: set the GPIO pin and the two measured angles (degrees).
+JAW_SERVO_PIN = None
+JAW_OPEN_ANGLE = None
+JAW_CLOSE_ANGLE = None
+
+# Measure at the stopped pickup position with N, S and a non-magnetic object.
+# For this mounting, verify that north reads high and south reads low.
+HALL_NORTH_MIN = None
+HALL_SOUTH_MAX = None
