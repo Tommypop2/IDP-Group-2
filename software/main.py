@@ -11,7 +11,6 @@ from config import (
     RIGHT_PWM,
     IR_PINS,
     JAW_SERVO_PIN,
-    LIFT_SERVO_PIN,
     HALL_ADC_PIN,
 )
 from motor import Motor, ServoMotor
@@ -29,14 +28,13 @@ def main():
     follower = LineFollower(sensors, left_motor, right_motor)
     navigator = Navigator(sensors=sensors, follower=follower)
 
-    gripper_motor = ServoMotor(jaw_pin=JAW_SERVO_PIN, lift_pin=LIFT_SERVO_PIN)
+    gripper_motor = ServoMotor(jaw_pin=JAW_SERVO_PIN)
     gripper_sensors = GripperSensors(
         left_distance_sensor=None,
         right_distance_sensor=None,
         hall_adc=ADC(Pin(HALL_ADC_PIN)),
     )
     gripper = Gripper(gripper_motor, gripper_sensors)
-    pickup_level = 1  # Fixed-route test: 1 = upper pickup, 2 = lower pickup.
     cargo_pole = None
 
     # Important: Place the robot inside the Start/Finish box, facing map north.
@@ -63,7 +61,7 @@ def main():
             if state == "PICKUP":
                 if mission_phase is None:
                     follower.stop()
-                    result = gripper.begin_pickup(level=pickup_level)
+                    result = gripper.begin_pickup()
                     if result == "GRIPPING":
                         mission_phase = "WAIT_GRIP"
                     elif result == "DISTRACTOR":
@@ -107,7 +105,7 @@ def main():
             elif state == "DROP":
                 if mission_phase is None:
                     follower.stop()
-                    gripper.begin_drop(level=2)
+                    gripper.begin_drop()
                     mission_phase = "WAIT_RELEASE"
                 elif mission_phase == "WAIT_RELEASE":
                     result, _ = gripper.update()

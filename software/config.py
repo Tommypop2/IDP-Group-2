@@ -76,13 +76,6 @@ SERVO_PWM_RELEASE_MS = 40
 # Hall sensor pin.
 HALL_ADC_PIN = 28
 
-# Lift servo: upper is shared by raised pickup and transport; lower is for ground pickup.
-LIFT_SERVO_PIN = 13  # Servo 2, Pico physical pin 17
-LIFT_TRAVEL_MS = 1000
-LIFT_UPPER_ANGLE = 170
-LIFT_LOWER_ANGLE = 135
-LIFT_SETTLE_MS = 1200  # Provisional lift-to-jaw delay; verify settling under load.
-
 # Measure at the stopped pickup position with N, S and a non-magnetic object.
 # For this mounting, verify that north reads high and south reads low.
 HALL_NORTH_MIN = None
