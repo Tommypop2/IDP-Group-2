@@ -12,7 +12,6 @@ from config import (
     IR_PINS,
     JAW_SERVO_PIN,
     LIFT_SERVO_PIN,
-    JAW_TOUCH_PIN,
     HALL_ADC_PIN,
 )
 from motor import Motor, ServoMotor
@@ -32,7 +31,6 @@ def main():
 
     gripper_motor = ServoMotor(jaw_pin=JAW_SERVO_PIN, lift_pin=LIFT_SERVO_PIN)
     gripper_sensors = GripperSensors(
-        touch_pin=Pin(JAW_TOUCH_PIN, Pin.IN),
         left_distance_sensor=None,
         right_distance_sensor=None,
         hall_adc=ADC(Pin(HALL_ADC_PIN)),
@@ -186,7 +184,10 @@ def main():
             # Every previous 20 ms action loop and long sleep now yields here.
             sleep_ms(20)
     finally:
-        follower.stop()
+        try:
+            follower.stop()
+        finally:
+            gripper_motor.stop_jaw()
 
 
 if __name__ == "__main__":

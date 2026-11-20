@@ -59,14 +59,16 @@ class Gripper:
         return self.state
 
     def update(self):
-        """Use touch, not lift position, to report completion to main."""
-        if self.state == "GRIPPING" and self.sensors.read_touch() == 1:
+        """Wait for the jaw trajectory and PWM release before advancing."""
+        if not self.motor.update_jaw():
+            return self.state, None
+        if self.state == "GRIPPING" and self.motor.jaw_angle == config.JAW_CLOSE_ANGLE:
             if self.pickup_level == 2:
                 self.motor.lift_up()
             self.pickup_level = None
             self.state = "COMPLETE"
 
-        elif self.state == "RELEASING" and self.sensors.read_touch() == 0:
+        elif self.state == "RELEASING" and self.motor.jaw_angle == config.JAW_OPEN_ANGLE:
             self.cargo_pole = None
             self.state = "COMPLETE"
 

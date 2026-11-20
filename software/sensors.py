@@ -1,4 +1,4 @@
-"""Line sensors for navigation and touch, distance and Hall readings for the gripper."""
+"""Line sensors for navigation and distance and Hall readings for the gripper."""
 from typing import Literal
 import config as cfg
 
@@ -48,17 +48,12 @@ class LineSensors:
 
 
 class GripperSensors:
-    """Read side-facing distances, jaw contact and the pickup Hall sensor."""
+    """Read side-facing distances and the pickup Hall sensor."""
 
-    def __init__(self, touch_pin, left_distance_sensor, right_distance_sensor, hall_adc):
-        self.touch_pin = touch_pin
+    def __init__(self, left_distance_sensor, right_distance_sensor, hall_adc):
         self.left_distance_sensor = left_distance_sensor
         self.right_distance_sensor = right_distance_sensor
         self.hall_adc = hall_adc
-
-    def read_touch(self):
-        """Return 1 when the jaw touches the package, or 0 otherwise."""
-        return self.touch_pin.value()
 
     def read_left_distance(self):
         """Return the distance in mm on the left side of the vehicle."""
