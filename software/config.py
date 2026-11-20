@@ -8,7 +8,7 @@ RIGHT_PWM = 6
 
 # Sensor order: physical left to right. Outer pins checked on 2026-11-12.
 # Physical pins 32 and 34 are GPIO27 and GPIO28.
-IR_PINS = [22, 27, 21, 26]
+IR_PINS = [8,9,10,11]
 
 # Default forward command for navigation.
 BASE_SPEED = 70
@@ -72,7 +72,7 @@ JAW_OPEN_ANGLE = None
 JAW_CLOSE_ANGLE = None
 
 # Gripper sensor pins.
-JAW_TOUCH_PIN = None
+JAW_TOUCH_PIN = 14
 HALL_ADC_PIN = 28
 
 # Lift servo: upper is shared by raised pickup and transport; lower is for ground pickup.
