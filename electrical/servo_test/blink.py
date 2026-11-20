@@ -1,14 +1,21 @@
 from machine import Pin
 from utime import sleep
 
-pin = Pin("LED", Pin.OUT)
+yellow = Pin(14, Pin.OUT)
+green = Pin(17, Pin.OUT)
+red = Pin(16, Pin.OUT)
 
 print("LED starts flashing...")
 while True:
     try:
-        pin.toggle()
+        yellow.toggle()
+        green.toggle()
+        red.toggle()
         sleep(1) # sleep 1sec
     except KeyboardInterrupt:
         break
-pin.off()
+yellow.off()
+green.off()
+red.off()
+
 print("Finished.")
