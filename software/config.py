@@ -8,7 +8,7 @@ RIGHT_PWM = 6
 
 # Sensor order: physical left to right. Outer pins checked on 2026-11-12.
 # Physical pins 32 and 34 are GPIO27 and GPIO28.
-IR_PINS = [8,9,10,11]
+IR_PINS = [8, 9, 10, 11]
 
 # Default forward command for navigation.
 BASE_SPEED = 70
@@ -67,18 +67,21 @@ UNLOAD_PAUSE_MS = 2000
 
 
 # Jaw servo: set the GPIO pin and the two measured angles (degrees).
-JAW_SERVO_PIN = None
-JAW_OPEN_ANGLE = None
-JAW_CLOSE_ANGLE = None
+JAW_SERVO_PIN = 15  # Servo 1, Pico physical pin 20
+JAW_OPEN_ANGLE = 175  # Place the jaw here before starting the robot.
+JAW_CLOSE_ANGLE = 135
+JAW_TRAVEL_MS = 1000
+SERVO_PWM_RELEASE_MS = 40
 
-# Gripper sensor pins.
-JAW_TOUCH_PIN = 14
+# Hall sensor pin.
 HALL_ADC_PIN = 28
 
 # Lift servo: upper is shared by raised pickup and transport; lower is for ground pickup.
-LIFT_SERVO_PIN = None
-LIFT_UPPER_ANGLE = None
-LIFT_LOWER_ANGLE = None
+LIFT_SERVO_PIN = 13  # Servo 2, Pico physical pin 17
+LIFT_TRAVEL_MS = 1000
+LIFT_UPPER_ANGLE = 170
+LIFT_LOWER_ANGLE = 135
+LIFT_SETTLE_MS = 1200  # Provisional lift-to-jaw delay; verify settling under load.
 
 # Measure at the stopped pickup position with N, S and a non-magnetic object.
 # For this mounting, verify that north reads high and south reads low.
