@@ -1,7 +1,6 @@
 """Line Test: Start -> B1L -> Loading Area 4 -> Start."""
 
 from typing import Literal
-from machine import ADC, Pin
 
 from utime import ticks_ms, ticks_diff, sleep_ms
 from config import (
@@ -11,10 +10,9 @@ from config import (
     RIGHT_PWM,
     IR_PINS,
     JAW_SERVO_PIN,
-    HALL_ADC_PIN,
 )
 from motor import Motor, ServoMotor
-from sensors import LineSensors, GripperSensors
+from sensors import LineSensors
 from gripper import Gripper
 from line_follow import LineFollower
 from navigation import Navigator
@@ -29,13 +27,7 @@ def main():
     navigator = Navigator(sensors=sensors, follower=follower)
 
     gripper_motor = ServoMotor(jaw_pin=JAW_SERVO_PIN)
-    gripper_sensors = GripperSensors(
-        left_distance_sensor=None,
-        right_distance_sensor=None,
-        hall_adc=ADC(Pin(HALL_ADC_PIN)),
-    )
-    gripper = Gripper(gripper_motor, gripper_sensors)
-    cargo_pole = None
+    gripper = Gripper(gripper_motor)
 
     # Important: Place the robot inside the Start/Finish box, facing map north.
     # The route directions are defined in navigation.py.
@@ -61,19 +53,11 @@ def main():
             if state == "PICKUP":
                 if mission_phase is None:
                     follower.stop()
-                    result = gripper.begin_pickup()
-                    if result == "GRIPPING":
-                        mission_phase = "WAIT_GRIP"
-                    elif result == "DISTRACTOR":
-                        cargo_pole = None
-                        mission_phase = "START_BACK_OUT"
-                    else:
-                        print("Pickup stopped:", result)
-                        break
+                    gripper.begin_pickup()
+                    mission_phase = "WAIT_GRIP"
                 elif mission_phase == "WAIT_GRIP":
-                    result, pole = gripper.update()
+                    result = gripper.update()
                     if result == "COMPLETE":
-                        cargo_pole = pole
                         mission_phase = "START_BACK_OUT"
                     elif result != "GRIPPING":
                         print("Pickup stopped:", result)
@@ -91,11 +75,7 @@ def main():
                 elif mission_phase == "REVERSING":
                     result = navigator.reverser.update()
                     if result == "FINISHED":
-                        if cargo_pole is None:
-                            # Back on the line. This test has no second pickup branch.
-                            print("Distractor skipped; fixed-route test finished")
-                            break
-                        print("Carrying", cargo_pole, "to Loading Area 4")
+                        print("Heading to Loading Area 4")
                         state = "GO_TO_DEPOT"
                         mission_phase = None
                     elif result != "MOVING":
@@ -108,9 +88,8 @@ def main():
                     gripper.begin_drop()
                     mission_phase = "WAIT_RELEASE"
                 elif mission_phase == "WAIT_RELEASE":
-                    result, _ = gripper.update()
+                    result = gripper.update()
                     if result == "COMPLETE":
-                        cargo_pole = None
                         navigator.left_motor.Reverse(40)
                         navigator.right_motor.Reverse(50)
                         mission_phase = "BACK_OUT"
