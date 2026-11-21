@@ -2,20 +2,23 @@
 
 from typing import Literal
 
-from utime import ticks_ms, ticks_diff, sleep_ms
+from machine import Pin
+from utime import sleep_ms, ticks_diff, ticks_ms
+
 from config import (
+    IR_PINS,
+    JAW_SERVO_PIN,
     LEFT_DIR,
     LEFT_PWM,
     RIGHT_DIR,
     RIGHT_PWM,
-    IR_PINS,
-    JAW_SERVO_PIN,
 )
-from motor import Motor, ServoMotor
-from sensors import LineSensors
 from gripper import Gripper
+from led import LEDBlinker
 from line_follow import LineFollower
+from motor import Motor, ServoMotor
 from navigation import Navigator
+from sensors import LineSensors
 
 
 def main():
@@ -28,7 +31,8 @@ def main():
 
     gripper_motor = ServoMotor(jaw_pin=JAW_SERVO_PIN)
     gripper = Gripper(gripper_motor)
-
+    # Set up LEDs
+    blinker = LEDBlinker(Pin(14, Pin.OUT), 1)
     # Important: Place the robot inside the Start/Finish box, facing map north.
     # The route directions are defined in navigation.py.
     state: Literal[
@@ -48,7 +52,8 @@ def main():
         while True:
             now = ticks_ms()
 
-            # Future always-on tasks (for example LEDs) can run here.
+            # Update blinker as required
+            blinker.update(now)
 
             if state == "PICKUP":
                 if mission_phase is None:
