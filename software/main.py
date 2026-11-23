@@ -24,7 +24,11 @@ from reset_handler import ResetHandler
 
 def main():
     reset_handler = ResetHandler()
+    green_led = Pin(8, Pin.OUT)
+    red_led = Pin(16, Pin.OUT)
     if reset_handler.in_reset_state():
+        # Turn on red LED when we're in the RESET state
+        red_led.on()
         # Busy loop
         while True:
             sleep_ms(20)
