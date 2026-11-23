@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from machine import Pin
+from machine import Pin, reset_cause
 from utime import sleep_ms, ticks_diff, ticks_ms
 
 from config import (
@@ -19,9 +19,15 @@ from line_follow import LineFollower
 from motor import Motor, ServoMotor
 from navigation import Navigator
 from sensors import LineSensors
+from reset_handler import ResetHandler
 
 
 def main():
+    reset_handler = ResetHandler()
+    if reset_handler.in_reset_state():
+        # Busy loop
+        while True:
+            sleep_ms(20)
     # Wiring comes from config.py; match the actual PicoBot motor directions and IR sensor order.
     left_motor = Motor(LEFT_DIR, LEFT_PWM)
     right_motor = Motor(RIGHT_DIR, RIGHT_PWM)
