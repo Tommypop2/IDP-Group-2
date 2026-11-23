@@ -9,6 +9,7 @@ class LEDBlinker:
     def __init__(self, pin: Pin, freq: int) -> None:
         self.pin = pin
         self.blink_frequency = freq
+        self.last_toggle = 0
 
     def blink_period(self):
         return 1 / self.blink_frequency

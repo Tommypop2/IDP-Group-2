@@ -16,8 +16,8 @@ BASE_SPEED = 70
 BASE_LEFT_SPEED = 70
 BASE_RIGHT_SPEED = 70
 # Reverse along the line also uses the same base PWM.
-REVERSE_LEFT_SPEED = 45
-REVERSE_RIGHT_SPEED = 45
+REVERSE_LEFT_SPEED = 55
+REVERSE_RIGHT_SPEED = 55
 PROPORTIONAL_GAIN = 32
 # Separate steering strength for reversing along the line.
 # Start at 40; tune on the actual robot if it oscillates.
@@ -51,7 +51,7 @@ ARC_RIGHT_DRIVE = (90, 20.79)
 ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
 # Minimum actual arc duration for TIGHT_LEFT/TIGHT_RIGHT, counted AFTER
 # their existing 900 ms forward approach rather than from turn start.
-TIGHT_ARC_MIN_MS = 1500
+TIGHT_ARC_MIN_MS = 1800
 ARC_ALIGN_MS = 60
 ARC_TIMEOUT_MS = 500000
 
@@ -68,7 +68,7 @@ UNLOAD_PAUSE_MS = 2000
 
 # Jaw servo: set the GPIO pin and the two measured angles (degrees).
 JAW_SERVO_PIN = 15  # Servo 1, Pico physical pin 20
-JAW_OPEN_ANGLE = 175  # Place the jaw here before starting the robot.
+JAW_OPEN_ANGLE = 185  # Place the jaw here before starting the robot.
 JAW_CLOSE_ANGLE = 135
 JAW_TRAVEL_MS = 1000
 SERVO_PWM_RELEASE_MS = 40
