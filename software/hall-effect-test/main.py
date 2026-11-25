@@ -31,7 +31,7 @@ def main():
         print(
             "ADC:", value,
             "| delta:", delta,
-            "| MAGNET" if detected else "| -",
+            f"| MAGNET {"NORTH" if delta > 0 else "SOUTH"}" if detected else "| -",
         )
         sleep_ms(100)
 
