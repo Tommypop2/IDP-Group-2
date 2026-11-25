@@ -73,6 +73,18 @@ JAW_CLOSE_ANGLE = 135
 JAW_TRAVEL_MS = 1000
 SERVO_PWM_RELEASE_MS = 40
 
+# VL53L0X wiring from PicoBot_Pin_Map. LEFT and RIGHT are vehicle-relative.
+LEFT_TOF_I2C = 0
+LEFT_TOF_SDA = 20
+LEFT_TOF_SCL = 21
+RIGHT_TOF_I2C = 1
+RIGHT_TOF_SDA = 18
+RIGHT_TOF_SCL = 19
+
+# Chassis polarity indicators. GP8 is already used by the line sensors.
+CARGO_RED_LED_PIN = 16
+CARGO_GREEN_LED_PIN = 17
+
 # Hall sensor pin.
 HALL_ADC_PIN = 28
 
