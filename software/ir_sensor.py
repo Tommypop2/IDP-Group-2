@@ -11,7 +11,7 @@ class IRSensor:
         v = (
             65535 - self.adc.read_u16()
         )  # Read the ADC value to update the pin state (subtracts from 65535 bc the sensor seems to be active low)
-        return True if v > 45000 else False
+        return v > 45000
 
 
 # Only runs if file is executed directly :)
