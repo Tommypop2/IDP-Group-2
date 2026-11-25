@@ -1,13 +1,12 @@
 import machine
 
 RUN_OCCURED_SCRATCH_BITS = 0x11111111
-POWMAN_CHIP_RESET_ADDR = 0x40100094
+POWMAN_CHIP_RESET_ADDR = 0x4010002C
 POWMAN_SCRATCH0_ADDR = 0x401000B0
 # Initial power on reset (cold-boot)
 HAD_POR = 1 << 16
 # Chip reset due to run pin being pulled low (our button)
-HAD_RUN = 1 << 17
-
+HAD_RUN = 1 << 18
 
 class ResetHandler:
     def __init__(self):
@@ -23,15 +22,16 @@ class ResetHandler:
         )
 
     def set_run_occurred(self):
-        # Set the scratch register to indicate that a run reset has occurred
-        machine.mem32[POWMAN_SCRATCH0_ADDR] = RUN_OCCURED_SCRATCH_BITS
+        # Set double tap bit
+        machine.mem32[POWMAN_CHIP_RESET_ADDR] = 0x5AFE0001
 
     def clear_run_occured(self):
-        machine.mem32[POWMAN_SCRATCH0_ADDR] = 0
+        # Clear double tap bit
+        machine.mem32[POWMAN_CHIP_RESET_ADDR] = 0x5AFE0000
 
     def get_run_occurred(self):
-        # Check if the scratch register holds the bits showing that a run reset has occurred
-        return machine.mem32[POWMAN_SCRATCH0_ADDR] == RUN_OCCURED_SCRATCH_BITS
+        # Check if double tap bit is set
+        return machine.mem32[POWMAN_CHIP_RESET_ADDR] & 0b01
 
     def in_reset_state(self):
         # In reset state if run hasn't yet occured and in reset due to run pin

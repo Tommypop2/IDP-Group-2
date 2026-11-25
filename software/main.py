@@ -32,11 +32,12 @@ from sensors import GripperSensors, LineSensors
 from reset_handler import ResetHandler
 
 # Same onboard driver location as distance-sensor-test/test.py.
-sys.path.append("/libs/VL53L0X")
-from VL53L0X import VL53L0X
+# sys.path.append("/libs/VL53L0X")
+from libs.VL53L0X.VL53L0X import VL53L0X
 
 
 def main():
+    print("Running")
     red_led = Pin(CARGO_RED_LED_PIN, Pin.OUT, value=0)
     if ResetHandler().in_reset_state():
         red_led.on()
@@ -58,8 +59,11 @@ def main():
     )
     # Without continuous ranging, read() starts a fresh measurement on the selected side.
     gripper_sensors = GripperSensors(
-        left_distance_sensor=VL53L0X(left_bus),
-        right_distance_sensor=VL53L0X(right_bus),
+        # TEMP: No distance sensors connected yet so pass None to avoid I2C errors
+        # left_distance_sensor=VL53L0X(left_bus),
+        # right_distance_sensor=VL53L0X(right_bus),
+        None,
+        None,
         hall_adc=ADC(Pin(HALL_ADC_PIN)),
     )
     gripper_motor = ServoMotor(jaw_pin=JAW_SERVO_PIN)
