@@ -40,7 +40,7 @@ SEARCH_TIMEOUT_MS = 2000
 LINE_RECOVERY_MS = 650
 STRAIGHT_CROSS_TIMEOUT_MS = 2000
 # Wait until the car passes through the junction before accepting an exit line.
-STRAIGHT_MIN_MS = 60
+STRAIGHT_MIN_MS = 65
 
 # Forward arc commands: (left PWM %, right PWM %).
 # Trials 2026-11-12: LEFT passed with 120 ms alignment; RIGHT passed with 60 ms.
@@ -51,7 +51,7 @@ ARC_RIGHT_DRIVE = (90, 20.79)
 ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
 # Minimum actual arc duration for TIGHT_LEFT/TIGHT_RIGHT, counted AFTER
 # their existing 900 ms forward approach rather than from turn start.
-TIGHT_ARC_MIN_MS = 1800
+TIGHT_ARC_MIN_MS = 3000
 ARC_ALIGN_MS = 60
 ARC_TIMEOUT_MS = 500000
 

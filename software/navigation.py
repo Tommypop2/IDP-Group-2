@@ -22,7 +22,7 @@ class Navigator:
             "STRAIGHT", "STRAIGHT", "STRAIGHT", "LEFT", ("STOP", "0000"),
         ),
         "GO_TO_DEPOT": (
-            "TIGHT_LEFT", "STRAIGHT", "STRAIGHT",  "TIGHT_RIGHT", ("STOP", "1111"),
+            "TIGHT_RIGHT", "STRAIGHT", "STRAIGHT",  "TIGHT_RIGHT", ("STOP", "1111"),
         ),
         "RETURN_HOME": ("LEFT", "STRAIGHT", "RIGHT", "STOP"),
     }
