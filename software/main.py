@@ -1,251 +1,250 @@
-"""Single-slot grip test: inspect B1L; deliver south-pole cargo to Area 4."""
+"""Level 1 mission with dynamic routes and the original simple reverse controller.
 
-import sys
-from typing import Literal
+Only the main control loop is continuously running. Hall readings are optional:
+with HALL_MODE=DISABLED the robot visits all slots but DOES NOT classify cargo.
+"""
 
-from machine import ADC, I2C, Pin
+from machine import ADC, Pin
 from utime import sleep_ms, ticks_diff, ticks_ms
 
-from config import (
-    CARGO_GREEN_LED_PIN,
-    CARGO_RED_LED_PIN,
-    HALL_ADC_PIN,
-    IR_PINS,
-    JAW_SERVO_PIN,
-    LEFT_DIR,
-    LEFT_PWM,
-    LEFT_TOF_I2C,
-    LEFT_TOF_SDA,
-    LEFT_TOF_SCL,
-    RIGHT_DIR,
-    RIGHT_PWM,
-    RIGHT_TOF_I2C,
-    RIGHT_TOF_SDA,
-    RIGHT_TOF_SCL,
-)
+import config as cfg
 from gripper import Gripper
 from led import LEDBlinker
 from line_follow import LineFollower
 from motor import Motor, ServoMotor
 from navigation import Navigator
-from sensors import GripperSensors, LineSensors
 from reset_handler import ResetHandler
+from routes import DEPOT_FOR_POLE, RACK_AT_DEPOT, LevelOneTraversal, route_for
+from sensors import GripperSensors, LineSensors
 
-# Same onboard driver location as distance-sensor-test/test.py.
-# sys.path.append("/libs/VL53L0X")
-from libs.VL53L0X.VL53L0X import VL53L0X
+
+class CargoPoleSource:
+    """Optional Hall input: real ADC, explicitly simulated readings, or disabled."""
+
+    def __init__(self):
+        self.pickup = None
+        self.actual = None
+        if cfg.HALL_MODE == "REAL":
+            # This uses the uploaded GripperSensors implementation; ranging is
+            # not needed for the Level 1 no-distance-sensor strategy.
+            self.actual = GripperSensors(None, None, ADC(Pin(cfg.HALL_ADC_PIN)))
+
+    def read_pole(self):
+        if cfg.HALL_MODE == "REAL":
+            return self.actual.read_pole()
+        if cfg.HALL_MODE == "SIMULATED":
+            rack = self.pickup[:-7] if self.pickup and self.pickup.endswith("_PICKUP") else self.pickup
+            result = cfg.SIMULATED_HALL_RESULTS.get(rack, "DISTRACTOR")
+            if result not in ("NORTH", "SOUTH", "DISTRACTOR"):
+                raise ValueError("Invalid simulated Hall result: " + str(result))
+            print("SIMULATED Hall", rack, "->", result)
+            return result
+        # This should not normally be called in DISABLED mode; main skips the
+        # pickup instead of interpreting an unavailable sensor as real data.
+        return "DISTRACTOR"
+
+
+def make_navigator():
+    """Create navigation using the uploaded P-controller and reverse logic."""
+    left_motor = Motor(cfg.LEFT_DIR, cfg.LEFT_PWM)
+    right_motor = Motor(cfg.RIGHT_DIR, cfg.RIGHT_PWM)
+    sensors = LineSensors(cfg.IR_PINS)
+    return Navigator(sensors, LineFollower(sensors, left_motor, right_motor))
+
+
+def begin_back_out(navigator, origin):
+    """Keep the existing 800/1500 ms departure movements before line reverse."""
+    navigator.left_motor.Reverse(40)
+    if origin in RACK_AT_DEPOT:
+        navigator.right_motor.Reverse(50)
+        return 1500
+    navigator.right_motor.Reverse(40)
+    return 800
+
+
+def start_leg(navigator, origin, destination, direct_short_turn=False):
+    """Install a route; adjacent skipped racks can start turning without a junction search."""
+    actions = route_for(origin, destination)
+    navigator.ROUTES = {destination: actions}
+    print("Route", origin, "->", destination, actions)
+    if origin == "START" or direct_short_turn:
+        # After the timed 1500 ms rack reverse, the adjacent short turn starts
+        # rotating immediately. A turn after reverse-to-junction still uses the
+        # original 900 ms forward approach.
+        navigator.set_route(destination)
+        navigator.index = 1
+        navigator.junction_ready = False
+        navigator.turn(actions[0], skip_forward_approach=direct_short_turn)
+    else:
+        # The uploaded ReverseController consumes route action 0 at the first
+        # 3+/4-white junction and runs the same Turner after a 100 ms pause.
+        navigator.reverse_to_junction(destination)
+
+
+def navigation_step(navigator):
+    """Dispatch exactly one controller tick, without a nested motion loop."""
+    if navigator.mode == "REVERSING":
+        result = navigator.reverser.update()
+        return "MOVING" if result == "FINISHED" else result
+
+    if navigator.mode in ("TURNING", "ALIGNING"):
+        result = navigator.turner.update()
+        if result == "FINISHED":
+            navigator.mode = "FOLLOWING"
+            navigator.record_turn_end()
+        elif result == "ALIGNING":
+            navigator.mode = "ALIGNING"
+        elif result == "TURN_FAILED":
+            navigator.record_turn_end()
+            return result
+        return "MOVING"
+
+    if navigator.mode == "CROSSING":
+        result = navigator.crossing.update()
+        if result == "FINISHED":
+            navigator.mode = "FOLLOWING"
+            navigator.record_straight_end()
+            return "MOVING"
+        return result
+
+    return navigator.update()
+
+
+def validate_hall_mode():
+    """Do not use unknown ADC thresholds or silently fabricate Hall results."""
+    if cfg.HALL_MODE not in ("DISABLED", "SIMULATED", "REAL"):
+        raise ValueError("Invalid HALL_MODE: " + str(cfg.HALL_MODE))
+    if cfg.HALL_MODE == "REAL":
+        if cfg.HALL_NORTH_MIN is None or cfg.HALL_SOUTH_MAX is None:
+            raise ValueError("Calibrate both Hall thresholds before REAL mode")
+        if cfg.HALL_SOUTH_MAX >= cfg.HALL_NORTH_MIN:
+            raise ValueError("Hall SOUTH threshold must be below NORTH threshold")
 
 
 def main():
-    print("Running")
-    red_led = Pin(CARGO_RED_LED_PIN, Pin.OUT, value=0)
+    validate_hall_mode()
+    red_led = Pin(cfg.CARGO_RED_LED_PIN, Pin.OUT, value=0)
     if ResetHandler().in_reset_state():
+        # Abort safely instead of entering a second endless waiting loop.
         red_led.on()
-        while True:
-            sleep_ms(20)
+        print("Reset hold active; no motors started")
+        return
 
-    # Wiring comes from config.py; match the actual PicoBot motor directions and IR sensor order.
-    left_motor = Motor(LEFT_DIR, LEFT_PWM)
-    right_motor = Motor(RIGHT_DIR, RIGHT_PWM)
-    sensors = LineSensors(IR_PINS)
-    follower = LineFollower(sensors, left_motor, right_motor)
-    navigator = Navigator(sensors=sensors, follower=follower)
-
-    left_bus = I2C(
-        LEFT_TOF_I2C, sda=Pin(LEFT_TOF_SDA), scl=Pin(LEFT_TOF_SCL), freq=100_000,
-    )
-    right_bus = I2C(
-        RIGHT_TOF_I2C, sda=Pin(RIGHT_TOF_SDA), scl=Pin(RIGHT_TOF_SCL), freq=100_000,
-    )
-    # Without continuous ranging, read() starts a fresh measurement on the selected side.
-    gripper_sensors = GripperSensors(
-        # TEMP: No distance sensors connected yet so pass None to avoid I2C errors
-        # left_distance_sensor=VL53L0X(left_bus),
-        # right_distance_sensor=VL53L0X(right_bus),
-        None,
-        None,
-        hall_adc=ADC(Pin(HALL_ADC_PIN)),
-    )
-    gripper_motor = ServoMotor(jaw_pin=JAW_SERVO_PIN)
-    gripper = Gripper(gripper_motor, gripper_sensors)
-    # Set up LEDs
+    navigator = make_navigator()
+    gripper_motor = ServoMotor(jaw_pin=cfg.JAW_SERVO_PIN)
+    cargo_source = CargoPoleSource()
+    gripper = Gripper(gripper_motor, cargo_source)
+    green_led = Pin(cfg.CARGO_GREEN_LED_PIN, Pin.OUT, value=0)
     blinker = LEDBlinker(Pin(14, Pin.OUT), 1)
-    green_led = Pin(CARGO_GREEN_LED_PIN, Pin.OUT, value=0)
-    # Important: Place the robot inside the Start/Finish box, facing map north.
-    # The route directions are defined in navigation.py.
-    # Split only this test's pickup leg at its final turn. A plain STOP parks
-    # on the junction; the original STOP pattern parks at the pickup face.
-    pickup_actions = navigator.ROUTES["GO_TO_PICKUP"]
-    pickup_turn, pickup_stop = pickup_actions[-2:]
-    navigator.ROUTES = navigator.ROUTES.copy()
-    navigator.ROUTES["CHECK_B1L"] = pickup_actions[:-2] + ("STOP",)
-    navigator.ROUTES["APPROACH_B1L"] = (pickup_stop,)
-    state: Literal[
-        "CHECK_B1L", "APPROACH_B1L", "GO_TO_DEPOT", "RETURN_HOME",
-        "PICKUP", "DROP", "FINISHED"
-    ] = "CHECK_B1L"
-    navigator.set_route(state)
 
-    # These are local stages of the existing PICKUP/DROP tasks, not new route
-    # states. Remembering a stage and its start time replaces their sleeps.
-    mission_phase = None
-    phase_started = None
-    finish_started = None
+    traversal = LevelOneTraversal()
+    destination = traversal.next_destination()
+    phase = "DRIVING"
+    pickup = None
+    next_destination = None
+    back_out_started = None
+    back_out_ms = None
+    direct_short_turn = False
+
+    print("Level 1 HALL_MODE:", cfg.HALL_MODE)
+    if cfg.HALL_MODE == "DISABLED":
+        print("ROUTE-ONLY MODE: slots visited, NOT Hall-checked; jaw stays open")
 
     try:
         gripper.begin_open()
         opening_at_start = True
-        # most one control step per iteration, leaving room for future LED or
-        # gripper updates here even during a turn, crossing, reverse or pause.
+        start_leg(navigator, "START", destination)
+
         while True:
             now = ticks_ms()
-
-            # Update blinker as required
             blinker.update(now)
-
             if opening_at_start:
                 result, _ = gripper.update()
-                if result == "COMPLETE":
-                    opening_at_start = False
+                opening_at_start = result != "COMPLETE"
 
-            if state == "PICKUP":
-                if mission_phase is None:
-                    follower.stop()
-                    if opening_at_start:
-                        sleep_ms(20)
-                        continue
-                    result = gripper.begin_pickup()
-                    if result == "DISTRACTOR":
-                        print("B1L: distractor, jaw left open. Single-slot test finished.")
+            if phase == "DRIVING":
+                result = navigation_step(navigator)
+                if result == "ARRIVED":
+                    if destination == "START":
+                        print("Returned to Start; route-only" if cfg.HALL_MODE == "DISABLED"
+                              else "Level 1 route completed")
                         break
-                    mission_phase = "WAIT_GRIP"
-                elif mission_phase == "WAIT_GRIP":
-                    result, pole = gripper.update()
-                    if result == "COMPLETE":
+                    if destination in RACK_AT_DEPOT:
+                        gripper.begin_drop()
+                        phase = "DROPPING"
+                    else:
+                        pickup = destination
+                        phase = "READ_HALL"
+                elif result != "MOVING":
+                    print("Navigation stopped:", destination, result)
+                    break
+
+            elif phase == "READ_HALL" and not opening_at_start:
+                if cfg.HALL_MODE == "DISABLED":
+                    # Without real readings we cannot distinguish a pole from
+                    # an empty slot. Visit and skip, without closing the jaw.
+                    print("Visited", pickup, ": Hall not available, skipping cargo")
+                    traversal.finish_slot(pickup)
+                    next_destination = traversal.next_destination()
+                    phase = "LEAVE_SPUR"
+                else:
+                    cargo_source.pickup = pickup
+                    if gripper.begin_pickup() == "DISTRACTOR":
+                        print(pickup, "neutral/distractor", "(SIMULATED)" if cfg.HALL_MODE == "SIMULATED" else "")
+                        traversal.finish_slot(pickup)
+                        next_destination = traversal.next_destination()
+                        phase = "LEAVE_SPUR"
+                    else:
+                        phase = "GRIPPING"
+
+            elif phase in ("GRIPPING", "DROPPING"):
+                result, pole = gripper.update()
+                if result == "COMPLETE":
+                    if phase == "GRIPPING":
                         red_led.value(pole == "NORTH")
                         green_led.value(pole == "SOUTH")
-                        if pole == "NORTH":
-                            print("NORTH: red depot requested. No red route in this fixed test.")
-                            break
-                        mission_phase = "START_BACK_OUT"
-                    elif result != "GRIPPING":
-                        print("Pickup stopped:", result)
-                        break
-
-                if mission_phase == "START_BACK_OUT":
-                    navigator.left_motor.Reverse(40)
-                    navigator.right_motor.Reverse(40)
-                    phase_started = ticks_ms()
-                    mission_phase = "BACK_OUT"
-                elif mission_phase == "BACK_OUT":
-                    if ticks_diff(now, phase_started) >= 800:
-                        navigator.reverse_to_junction("GO_TO_DEPOT")
-                        mission_phase = "REVERSING"
-                elif mission_phase == "REVERSING":
-                    result = navigator.reverser.update()
-                    if result == "FINISHED":
-                        print("Heading to Loading Area 4")
-                        state = "GO_TO_DEPOT"
-                        mission_phase = None
-                    elif result != "MOVING":
-                        print("Navigation stopped during reverse:", result)
-                        break
-
-            elif state == "DROP":
-                if mission_phase is None:
-                    follower.stop()
-                    gripper.begin_drop()
-                    mission_phase = "WAIT_RELEASE"
-                elif mission_phase == "WAIT_RELEASE":
-                    result, _ = gripper.update()
-                    if result == "COMPLETE":
+                        next_destination = DEPOT_FOR_POLE[pole]
+                        print(pickup, pole, "->", next_destination)
+                    else:
                         red_led.off()
                         green_led.off()
-                        navigator.left_motor.Reverse(40)
-                        navigator.right_motor.Reverse(50)
-                        mission_phase = "BACK_OUT"
-                        phase_started = ticks_ms()
-                    elif result != "RELEASING":
-                        print("Drop stopped:", result)
-                        break
-                elif mission_phase == "BACK_OUT":
-                    if ticks_diff(now, phase_started) >= 1500:
-                        navigator.reverse_to_junction("RETURN_HOME")
-                        mission_phase = "REVERSING"
-                elif mission_phase == "REVERSING":
-                    result = navigator.reverser.update()
-                    if result == "FINISHED":
-                        state = "RETURN_HOME"
-                        mission_phase = None
-                    elif result != "MOVING":
-                        print("Navigation stopped during reverse:", result)
-                        break
+                        traversal.finish_slot(pickup, depot=destination)
+                        next_destination = traversal.next_destination()
+                        print("Unloaded at", destination, "->", next_destination)
+                    phase = "LEAVE_SPUR"
 
-            elif state == "FINISHED":
-                # Keep the original final Forward(60)/Forward(70) movement for
-                # 2500 ms, but continue servicing the main loop during it.
-                if ticks_diff(now, finish_started) >= 2500:
-                    print("Back at Start/Finish")
-                    break
+            elif phase == "BACKING_OUT":
+                if ticks_diff(now, back_out_started) >= back_out_ms:
+                    start_leg(navigator, destination, next_destination,
+                              direct_short_turn=direct_short_turn)
+                    destination = next_destination
+                    phase = "DRIVING"
 
-            else:
-                # Main owns navigation dispatch; no action runs an internal
-                # loop. Each controller holds its former local timing/state.
-                if navigator.mode in ("TURNING", "ALIGNING"):
-                    turn_result = navigator.turner.update()
-                    result = "MOVING"
-                    if turn_result == "ALIGNING":
-                        navigator.mode = "ALIGNING"
-                    elif turn_result == "FINISHED":
-                        navigator.mode = "FOLLOWING"
-                        navigator.record_turn_end()
-                    elif turn_result == "TURN_FAILED":
-                        navigator.record_turn_end()
-                        result = turn_result
-                elif navigator.mode == "CROSSING":
-                    crossing_result = navigator.crossing.update()
-                    result = "MOVING"
-                    if crossing_result == "FINISHED":
-                        navigator.mode = "FOLLOWING"
-                        navigator.record_straight_end()
-                    elif crossing_result == "LOST":
-                        result = "LOST"
+            if phase == "LEAVE_SPUR":
+                # A skipped rack moving to the *adjacent* rack already has a
+                # NEXT_BRANCH route action. Reverse for a fixed 1500 ms and
+                # then run that short turn directly, without junction search.
+                # Cargo deliveries, depot exits and non-adjacent legs retain
+                # the original reverse-to-junction process.
+                first_action = route_for(destination, next_destination)[0]
+                direct_short_turn = first_action.startswith("NEXT_BRANCH_")
+                if direct_short_turn:
+                    navigator.left_motor.Reverse(40)
+                    navigator.right_motor.Reverse(40)
+                    back_out_ms = cfg.SKIPPED_RACK_REVERSE_MS
+                    print("Timed reverse", destination, "->", next_destination,
+                          back_out_ms, "ms; then", first_action)
                 else:
-                    # Existing SEEKING/FOLLOWING route and junction handling.
-                    result = navigator.update()
+                    back_out_ms = begin_back_out(navigator, destination)
+                back_out_started = ticks_ms()
+                phase = "BACKING_OUT"
 
-                if result == "ARRIVED":
-                    if state == "CHECK_B1L":
-                        # B rack, facing up the right lane: only the left ToF faces the slot.
-                        found = gripper.check_cargo("LEFT")
-                        if found is None:
-                            print("B1L: no valid distance. Slot remains unchecked.")
-                            break
-                        if not found:
-                            print("B1L: empty. Single-slot test finished.")
-                            break
-                        state = "APPROACH_B1L"
-                        navigator.set_route(state)
-                        navigator.turn(pickup_turn)
-                    elif state == "APPROACH_B1L":
-                        state = "PICKUP"
-                    elif state == "GO_TO_DEPOT":
-                        state = "DROP"
-                    else:
-                        state = "FINISHED"
-                        navigator.left_motor.Forward(60)
-                        navigator.right_motor.Forward(70)
-                        finish_started = ticks_ms()
-                elif result != "MOVING":
-                    # Stop on the same navigation failures as before.
-                    print("Navigation stopped:", state, result)
-                    break
-
-            # Every previous 20 ms action loop and long sleep now yields here.
             sleep_ms(20)
     finally:
         try:
-            follower.stop()
+            navigator.stop()
+            red_led.off()
+            green_led.off()
         finally:
             gripper_motor.stop_jaw()
 

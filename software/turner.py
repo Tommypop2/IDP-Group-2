@@ -36,38 +36,50 @@ class Turner:
         self.last_elapsed = 0
         self.pre_driving = False
 
-    def begin(self, direction):
+    def begin(self, direction, skip_forward_approach=False):
         """Select the existing arc parameters and initialise one turn.
 
         LEFT and RIGHT use the calibrated forward arcs in ``config.py``.
         TIGHT_LEFT and TIGHT_RIGHT retain the existing 900 ms forward approach,
         followed by the original signed wheel-speed pairs. The 900 ms period
-        is now checked in update() instead of blocking the entire program.
+        is checked in update() instead of blocking the entire program.
+        Only the timed adjacent-rack reverse path may skip that approach.
         A negative speed is handled as reverse by ``Navigator._drive``.
 
         The overall timeout starts before the tight-turn approach, matching
         the original implementation. The tight arc's minimum capture timer
         starts after that approach, so the 900 ms does not count toward it.
         """
-        if direction not in ("LEFT", "RIGHT", "TIGHT_LEFT", "TIGHT_RIGHT"):
+        if direction not in (
+            "LEFT", "RIGHT", "TIGHT_LEFT", "TIGHT_RIGHT",
+            "NEXT_BRANCH_LEFT", "NEXT_BRANCH_RIGHT",
+            "RACK_270_LEFT", "RACK_270_RIGHT",
+        ):
             raise ValueError("Unknown turn direction: " + direction)
 
-        tight = direction.startswith("TIGHT_")
+        # The route planner also uses short adjacent-rack and long rack-exit turns.
+        # These share the existing tight-turn wheel commands and forward approach.
+        tight = direction not in ("LEFT", "RIGHT")
         self.direction = direction
         self.side = "LEFT" if direction.endswith("LEFT") else "RIGHT"
         self.started = ticks_ms()
-        self.arc_started = None if tight else self.started
+        self.arc_started = None if tight and not skip_forward_approach else self.started
         self.departed = False
         self.aligning = False
         self.centered_at = None
         self.last_bits = ""
         self.last_elapsed = 0
-        self.pre_driving = tight
+        self.pre_driving = tight and not skip_forward_approach
 
         if tight:
-            self.navigator.left_motor.Forward(80)
-            self.navigator.right_motor.Forward(80)
             self.arc_speeds = (-80, 50) if self.side == "LEFT" else (50, -80)
+            if self.pre_driving:
+                self.navigator.left_motor.Forward(80)
+                self.navigator.right_motor.Forward(80)
+            else:
+                # End the timed reverse with immediate rotation, not another
+                # 900 ms of forward travel. Capture timing starts now.
+                self.navigator._drive(*self.arc_speeds)
         else:
             self.arc_speeds = (
                 cfg.ARC_LEFT_DRIVE if self.side == "LEFT" else cfg.ARC_RIGHT_DRIVE
@@ -125,16 +137,22 @@ class Turner:
             arc_elapsed = ticks_diff(ticks_ms(), self.arc_started)
             min_arc_ms = (
                 cfg.TIGHT_ARC_MIN_MS
-                if self.direction.startswith("TIGHT_")
+                if self.direction not in ("LEFT", "RIGHT")
                 else cfg.ARC_MIN_MS
             )
-            if self.direction.startswith("TIGHT_"):
+            # Different routes require different capture gates. This changes
+            # only the earliest capture time, not the turning motor commands.
+            if self.direction.startswith("NEXT_BRANCH_"):
+                min_arc_ms = cfg.NEXT_BRANCH_MIN_MS
+            elif self.direction.startswith("RACK_270_"):
+                min_arc_ms = cfg.RACK_270_MIN_MS
+            elif self.direction.startswith("TIGHT_"):
                 actions = self.navigator.ROUTES[self.navigator.route]
                 if (
                     self.navigator.index < len(actions)
                     and actions[self.navigator.index] == ("STOP", "1111")
                 ):
-                    min_arc_ms = 400
+                    min_arc_ms = cfg.DEPOT_ENTRY_MIN_MS
             if self.departed and arc_elapsed >= min_arc_ms and bits in self.capture:
                 self.aligning = True
                 print("TURN line_captured", bits)

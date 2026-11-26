@@ -127,13 +127,13 @@ class Navigator:
         self._search()
         return "MOVING"
 
-    def turn(self, direction):
+    def turn(self, direction, skip_forward_approach=False):
         """Start the original turn; main.py calls Turner.update() each tick.
 
         Both regular and tight turn speeds, pre-drive, departure/capture IR
         patterns and alignment are still implemented by Turner unchanged.
         """
-        self.turner.begin(direction)
+        self.turner.begin(direction, skip_forward_approach=skip_forward_approach)
         self.mode = "TURNING"
         return "MOVING"
 

@@ -96,3 +96,20 @@ HALL_SOUTH_MAX = None
 # Inclusive object distance range at a junction (mm). Set both after testing.
 JUNCTION_OBJECT_MIN_MM = None  # Exclude the nearer wall.
 JUNCTION_OBJECT_MAX_MM = None  # Exclude distant returns.
+
+
+# Level 1 mission configuration. No Hall measurements have been calibrated yet.
+# DISABLED: visit each rack and skip gripping; these are NOT confirmed Hall results.
+# SIMULATED: explicitly supplied test poles; any missing rack is skipped.
+# REAL: use the physical Hall ADC after calibrating both thresholds.
+HALL_MODE = "DISABLED"  # "DISABLED", "SIMULATED" or "REAL"
+SIMULATED_HALL_RESULTS = {}  # e.g. {"A1L": "SOUTH", "B2L": "NORTH"}
+
+# A skipped/neutral rack going to its adjacent rack backs out for a fixed
+# duration, then starts NEXT_BRANCH_LEFT/RIGHT without looking for 3+ white.
+SKIPPED_RACK_REVERSE_MS = 4000
+
+# Additional dynamic-route turn gates (the existing normal/tight gates are unchanged).
+NEXT_BRANCH_MIN_MS = 500
+RACK_270_MIN_MS = 3000
+DEPOT_ENTRY_MIN_MS = 400  # Existing immediate STOP 1111 tight-turn override.
