@@ -183,14 +183,14 @@ def main():
                         next_destination = traversal.next_destination()
                         phase = "LEAVE_SPUR"
                     else:
+                        red_led.value(gripper.cargo_pole == "NORTH")
+                        green_led.value(gripper.cargo_pole == "SOUTH")
                         phase = "GRIPPING"
 
             elif phase in ("GRIPPING", "DROPPING"):
                 result, pole = gripper.update()
                 if result == "COMPLETE":
                     if phase == "GRIPPING":
-                        red_led.value(pole == "NORTH")
-                        green_led.value(pole == "SOUTH")
                         next_destination = DEPOT_FOR_POLE[pole]
                         print(pickup, pole, "->", next_destination)
                     else:
