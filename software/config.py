@@ -15,10 +15,14 @@ BASE_SPEED = 70
 # Separate base commands for normal line following.
 BASE_LEFT_SPEED = 70
 BASE_RIGHT_SPEED = 70
+
+# Forward base PWM only while travelling inside an A/B rack pickup branch.
+# Normal line following and the post-reverse short follow are unchanged.
+BRANCH_FORWARD_SPEED = 45
 # Reverse along the line also uses the same base PWM.
-REVERSE_LEFT_SPEED = 55
-REVERSE_RIGHT_SPEED = 55
-PROPORTIONAL_GAIN = 32
+REVERSE_LEFT_SPEED = 45
+REVERSE_RIGHT_SPEED = 45
+PROPORTIONAL_GAIN = 45
 # Separate steering strength for reversing along the line.
 # Start at 40; tune on the actual robot if it oscillates.
 REVERSE_PROPORTIONAL_GAIN = 40
@@ -48,6 +52,12 @@ STRAIGHT_MIN_MS = 65
 # This is a PWM command ratio, not a measured wheel-speed ratio.
 ARC_LEFT_DRIVE = (20.79, 90)
 ARC_RIGHT_DRIVE = (90, 20.79)
+
+# Separate forward-arc commands ONLY for moving to the next adjacent rack branch.
+# (left PWM %, right PWM %); these default to the current normal arc values.
+# Tuning these does not change LEFT/RIGHT, TIGHT, or RACK_270 turns.
+NEXT_BRANCH_ARC_LEFT_DRIVE = (20, 50)
+NEXT_BRANCH_ARC_RIGHT_DRIVE = (50, 20)
 ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
 # Minimum actual arc duration for TIGHT_LEFT/TIGHT_RIGHT, counted AFTER
 # their existing 900 ms forward approach rather than from turn start.
@@ -85,24 +95,36 @@ RIGHT_TOF_SCL = 19
 CARGO_RED_LED_PIN = 16
 CARGO_GREEN_LED_PIN = 17
 
-# Hall pickup settings. REAL measures its baseline with the gripper away from magnets.
-HALL_MODE = "DISABLED"  # DISABLED, SIMULATED, or REAL
+# Hall sensor settings from hall-effect-test/main.py.
+# GP28 = ADC2 (physical pin 34); ADC readings range from 0 to 65535.
 HALL_ADC_PIN = 28
-HALL_THRESHOLD = 3000  # ADC counts above or below the no-magnet baseline.
-SIMULATED_HALL_RESULTS = {}  # e.g. {"A1L": "SOUTH", "B2L": "NORTH"}
+# At startup with no magnet nearby, automatically average 100 samples
+# to obtain the baseline. For each pickup, average 20 samples.
+# An absolute difference over 3000 ADC counts indicates a magnetic pole.
+HALL_THRESHOLD = 3000
+# Read and print the magnetic pole repeatedly for this many ms at each rack.
+HALL_READ_DELAY_MS = 1000
 
 # Inclusive object distance range at a junction (mm). Set both after testing.
 JUNCTION_OBJECT_MIN_MM = None  # Exclude the nearer wall.
 JUNCTION_OBJECT_MAX_MM = None  # Exclude distant returns.
 
 
+# Level 1 mission configuration.
+# DISABLED: visit each rack and skip gripping; these are NOT confirmed Hall results.
+# SIMULATED: explicitly supplied test poles; any missing rack is skipped.
+# REAL: read the GP28 Hall ADC against the startup baseline.
+HALL_MODE = "REAL"  # "DISABLED", "SIMULATED" or "REAL"
+SIMULATED_HALL_RESULTS = {}  # e.g. {"A1L": "SOUTH", "B2L": "NORTH"}
+
 # A skipped/neutral rack going to its adjacent rack backs out for a fixed
 # duration, then starts NEXT_BRANCH_LEFT/RIGHT without looking for 3+ white.
-SKIPPED_RACK_REVERSE_MS = 8250
-# After the timed reverse, drive forward using the normal P line follower
-# for this many milliseconds before starting NEXT_BRANCH_LEFT/RIGHT.
-# This applies only to adjacent skipped-rack legs, NOT reverse-to-junction.
-SKIPPED_RACK_FOLLOW_MS = 300
+SKIPPED_RACK_REVERSE_MS = 8000
+# After the timed reverse, forward-follow more slowly before a short turn.
+# 0.70 scales only the base forward PWM (70 -> 49).
+# P gain, error formula and steering correction stay identical to normal follow.
+SKIPPED_RACK_FOLLOW_SPEED_SCALE = 0.70
+SKIPPED_RACK_FOLLOW_MS = 450
 
 # Additional dynamic-route turn gates (the existing normal/tight gates are unchanged).
 NEXT_BRANCH_MIN_MS = 800

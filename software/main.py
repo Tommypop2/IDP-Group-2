@@ -4,126 +4,24 @@ Only the main control loop is continuously running. Hall readings are optional:
 with HALL_MODE=DISABLED the robot visits all slots but DOES NOT classify cargo.
 """
 
-from machine import ADC, Pin
+from machine import Pin
 from utime import sleep_ms, ticks_diff, ticks_ms
 
 import config as cfg
 from gripper import Gripper
+from hall import CargoPoleSource, validate_hall_mode
 from led import LEDBlinker
-from line_follow import LineFollower
-from motor import Motor, ServoMotor
-from navigation import Navigator
+from mission_navigation import (
+    make_navigator, begin_back_out, start_leg,
+    forward_follow_before_short_turn, timed_reverse_line_follow, navigation_step,
+)
+from motor import ServoMotor
 from reset_handler import ResetHandler
 from routes import DEPOT_FOR_POLE, RACK_AT_DEPOT, LevelOneTraversal, route_for
-from sensors import GripperSensors, LineSensors
-
-
-class CargoPoleSource:
-    """Supply a pole for each pickup, or None when Hall is disabled."""
-
-    def __init__(self, mode):
-        self.mode = mode
-        if mode == "REAL":
-            self.sensor = GripperSensors(None, None, ADC(Pin(cfg.HALL_ADC_PIN)))
-
-    def read_pole(self, pickup):
-        if self.mode == "REAL":
-            return self.sensor.read_pole()
-        if self.mode == "SIMULATED":
-            rack = pickup.split("_PICKUP")[0]
-            result = cfg.SIMULATED_HALL_RESULTS.get(rack, "DISTRACTOR")
-            if result not in ("NORTH", "SOUTH", "DISTRACTOR"):
-                raise ValueError("Invalid simulated Hall result: " + str(result))
-            print("SIMULATED Hall", rack, "->", result)
-            return result
-        return None
-
-
-def make_navigator():
-    """Create navigation using the uploaded P-controller and reverse logic."""
-    left_motor = Motor(cfg.LEFT_DIR, cfg.LEFT_PWM)
-    right_motor = Motor(cfg.RIGHT_DIR, cfg.RIGHT_PWM)
-    sensors = LineSensors(cfg.IR_PINS)
-    return Navigator(sensors, LineFollower(sensors, left_motor, right_motor))
-
-
-def begin_back_out(navigator, origin):
-    """Keep the existing 800/1500 ms departure movements before line reverse."""
-    navigator.left_motor.Reverse(40)
-    if origin in RACK_AT_DEPOT:
-        navigator.right_motor.Reverse(50)
-        return 1500
-    navigator.right_motor.Reverse(40)
-    return 800
-
-
-def start_leg(navigator, origin, destination, direct_short_turn=False):
-    """Install a route; adjacent skipped racks can start turning without a junction search."""
-    actions = route_for(origin, destination)
-    navigator.ROUTES = {destination: actions}
-    print("Route", origin, "->", destination, actions)
-    if origin == "START" or direct_short_turn:
-        # After the timed 1500 ms rack reverse and short forward P-follow,
-        # the adjacent turn rotates immediately. Reverse-to-junction uses the
-        # original 900 ms forward approach.
-        navigator.set_route(destination)
-        navigator.index = 1
-        navigator.junction_ready = False
-        navigator.turn(actions[0], skip_forward_approach=direct_short_turn)
-    else:
-        # The uploaded ReverseController consumes route action 0 at the first
-        # 3+/4-white junction and runs the same Turner after a 100 ms pause.
-        navigator.reverse_to_junction(destination)
-
-
-def forward_follow_before_short_turn(navigator):
-    """Follow the line after timed reverse, without consuming junction actions.
-
-    During this short timed phase the normal P controller handles 1-2 white
-    sensors. A wide junction is driven through without invoking Navigator's
-    route handler; on 0000 use the existing brief line-search correction.
-    """
-    values = navigator.sensors.read()
-    count = sum(values)
-    if 0 < count <= 2:
-        navigator._remember_side(values)
-        navigator.follower.update(values)
-    elif count >= 3:
-        navigator._drive(cfg.BASE_LEFT_SPEED, cfg.BASE_RIGHT_SPEED)
-    else:
-        navigator._search()
-
-
-def navigation_step(navigator):
-    """Dispatch exactly one controller tick, without a nested motion loop."""
-    if navigator.mode == "REVERSING":
-        result = navigator.reverser.update()
-        return "MOVING" if result == "FINISHED" else result
-
-    if navigator.mode in ("TURNING", "ALIGNING"):
-        result = navigator.turner.update()
-        if result == "FINISHED":
-            navigator.mode = "FOLLOWING"
-            navigator.record_turn_end()
-        elif result == "ALIGNING":
-            navigator.mode = "ALIGNING"
-        elif result == "TURN_FAILED":
-            navigator.record_turn_end()
-            return result
-        return "MOVING"
-
-    if navigator.mode == "CROSSING":
-        result = navigator.crossing.update()
-        if result == "FINISHED":
-            navigator.mode = "FOLLOWING"
-            navigator.record_straight_end()
-            return "MOVING"
-        return result
-
-    return navigator.update()
 
 
 def main():
+    validate_hall_mode()
     red_led = Pin(cfg.CARGO_RED_LED_PIN, Pin.OUT, value=0)
     if ResetHandler().in_reset_state():
         # Abort safely instead of entering a second endless waiting loop.
@@ -131,11 +29,10 @@ def main():
         print("Reset hold active; no motors started")
         return
 
-    # REAL samples the no-magnet baseline here, before the motors are initialized.
-    cargo_source = CargoPoleSource(cfg.HALL_MODE)
     navigator = make_navigator()
     gripper_motor = ServoMotor(jaw_pin=cfg.JAW_SERVO_PIN)
-    gripper = Gripper(gripper_motor)
+    cargo_source = CargoPoleSource()
+    gripper = Gripper(gripper_motor, cargo_source)
     green_led = Pin(cfg.CARGO_GREEN_LED_PIN, Pin.OUT, value=0)
     blinker = LEDBlinker(Pin(14, Pin.OUT), 1)
 
@@ -147,6 +44,8 @@ def main():
     back_out_started = None
     back_out_ms = None
     follow_started = None
+    hall_wait_started = None
+    hall_last_pole = None
     direct_short_turn = False
 
     print("Level 1 HALL_MODE:", cfg.HALL_MODE)
@@ -177,28 +76,52 @@ def main():
                         phase = "DROPPING"
                     else:
                         pickup = destination
+                        hall_wait_started = now
+                        hall_last_pole = None
                         phase = "READ_HALL"
                 elif result != "MOVING":
                     print("Navigation stopped:", destination, result)
                     break
 
             elif phase == "READ_HALL" and not opening_at_start:
-                pole = cargo_source.read_pole(pickup)
-                if pole in ("NORTH", "SOUTH"):
-                    red_led.value(pole == "NORTH")
-                    green_led.value(pole == "SOUTH")
-                    gripper.begin_pickup(pole)
-                    phase = "GRIPPING"
-                else:
-                    print("Skipping", pickup, pole or "Hall disabled")
+                elapsed = ticks_diff(now, hall_wait_started)
+                if elapsed < cfg.HALL_READ_DELAY_MS:
+                    if cfg.HALL_MODE != "DISABLED":
+                        # Continuously sample and print throughout the 1000 ms window.
+                        # Keep using the existing 20-sample averaged Hall reading.
+                        cargo_source.pickup = pickup
+                        hall_last_pole = cargo_source.read_pole()
+                        print("Hall reading:", pickup, elapsed, "ms", hall_last_pole)
+                elif cfg.HALL_MODE == "DISABLED":
+                    # Without real readings we cannot distinguish a pole from
+                    # an empty slot. Visit and skip, without closing the jaw.
+                    print("Visited", pickup, ": Hall not available, skipping cargo")
                     traversal.finish_slot(pickup)
                     next_destination = traversal.next_destination()
                     phase = "LEAVE_SPUR"
+                else:
+                    # Use the last result sampled within the window.
+                    # Fall back to one read if the window passed before scanning began.
+                    pole = hall_last_pole
+                    if pole is None:
+                        cargo_source.pickup = pickup
+                        pole = cargo_source.read_pole()
+                    print("Hall final:", pickup, pole)
+                    if pole == "DISTRACTOR":
+                        print(pickup, "neutral/distractor", "(SIMULATED)" if cfg.HALL_MODE == "SIMULATED" else "")
+                        traversal.finish_slot(pickup)
+                        next_destination = traversal.next_destination()
+                        phase = "LEAVE_SPUR"
+                    else:
+                        gripper.begin_pickup(pole)
+                        phase = "GRIPPING"
 
             elif phase in ("GRIPPING", "DROPPING"):
                 result, pole = gripper.update()
                 if result == "COMPLETE":
                     if phase == "GRIPPING":
+                        red_led.value(pole == "NORTH")
+                        green_led.value(pole == "SOUTH")
                         next_destination = DEPOT_FOR_POLE[pole]
                         print(pickup, pole, "->", next_destination)
                     else:
@@ -217,7 +140,8 @@ def main():
                         follow_started = now
                         phase = "FOLLOW_BEFORE_TURN"
                         print("Forward P follow", cfg.SKIPPED_RACK_FOLLOW_MS,
-                              "ms before", route_for(destination, next_destination)[0])
+                              "ms at", cfg.SKIPPED_RACK_FOLLOW_SPEED_SCALE,
+                              "base PWM scale before", route_for(destination, next_destination)[0])
                         # Apply the first forward PWM command immediately;
                         # do not leave the old reverse command on for 20 ms.
                         forward_follow_before_short_turn(navigator)
@@ -226,6 +150,10 @@ def main():
                         start_leg(navigator, destination, next_destination)
                         destination = next_destination
                         phase = "DRIVING"
+                elif direct_short_turn:
+                    # Continue reverse P correction until the fixed timer ends.
+                    # A junction does not end this timed manoeuvre.
+                    timed_reverse_line_follow(navigator)
 
             elif phase == "FOLLOW_BEFORE_TURN":
                 if ticks_diff(now, follow_started) >= cfg.SKIPPED_RACK_FOLLOW_MS:
@@ -249,6 +177,8 @@ def main():
                 if direct_short_turn:
                     navigator.left_motor.Reverse(40)
                     navigator.right_motor.Reverse(40)
+                    # Start applying the existing reverse P controller now.
+                    timed_reverse_line_follow(navigator)
                     back_out_ms = cfg.SKIPPED_RACK_REVERSE_MS
                     print("Timed reverse", destination, "->", next_destination,
                           back_out_ms, "ms; then forward P follow, then", first_action)
@@ -265,6 +195,7 @@ def main():
             green_led.off()
         finally:
             gripper_motor.stop_jaw()
+
 
 
 if __name__ == "__main__":

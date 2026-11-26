@@ -88,9 +88,17 @@ def route_for(origin, destination):
             actions = ["RACK_270_" + sweep]
             next_junction += step
         else:
-            # At the rack boundary towards the depots, and on depot exits,
-            # use the quarter turn. The next depot/row must remain actionable.
-            actions = ["TIGHT_" + quarter_turn]
+            # A1L is adjacent to RED_DEPOT, so it does not enter the
+            # long-gate case above. For a loaded A1L -> depot leg, use
+            # the same left 270-degree manoeuvre as A2L-A6L rather than
+            # TIGHT_RIGHT (which has a long minimum turning duration).
+            # Do not skip the next depot junction on this boundary leg.
+            if origin == "A1L_PICKUP" and destination in RACK_AT_DEPOT:
+                actions = ["RACK_270_LEFT"]
+            else:
+                # At the rack boundary towards the depots, and on depot exits,
+                # use the quarter turn. The next depot/row must remain actionable.
+                actions = ["TIGHT_" + quarter_turn]
 
     for index in range(next_junction, end, step):
         travel_heading = _lane_heading(index, step)

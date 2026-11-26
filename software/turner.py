@@ -14,7 +14,6 @@ import config as cfg
 
 
 class Turner:
-    
     """Execute one left/right turn across repeated navigation updates.
 
     A ``Navigator`` provides the existing sensors, motors and alignment helpers.
@@ -40,11 +39,11 @@ class Turner:
     def begin(self, direction, skip_forward_approach=False):
         """Select the existing arc parameters and initialise one turn.
 
-        LEFT and RIGHT use the calibrated forward arcs in ``config.py``.
-        TIGHT_LEFT and TIGHT_RIGHT retain the existing 900 ms forward approach,
-        followed by the original signed wheel-speed pairs. The 900 ms period
-        is checked in update() instead of blocking the entire program.
-        Only the timed adjacent-rack reverse path may skip that approach.
+        LEFT/RIGHT and NEXT_BRANCH_LEFT/RIGHT use independent forward-arc speeds.
+        NEXT_BRANCH turns skip the 900 ms approach only when requested by
+        the timed adjacent-rack route; their capture and alignment logic is
+        otherwise unchanged. TIGHT and RACK_270 keep their original signed
+        wheel-speed pairs and approach.
         A negative speed is handled as reverse by ``Navigator._drive``.
 
         The overall timeout starts before the tight-turn approach, matching
@@ -58,8 +57,9 @@ class Turner:
         ):
             raise ValueError("Unknown turn direction: " + direction)
 
-        # The route planner also uses short adjacent-rack and long rack-exit turns.
-        # These share the existing tight-turn wheel commands and forward approach.
+        # Keep the established approach and timing gates for non-regular turns.
+        # NEXT_BRANCH uses a forward arc motor command, but still uses its
+        # existing min-capture timer and the same departure/capture conditions.
         tight = direction not in ("LEFT", "RIGHT")
         self.direction = direction
         self.side = "LEFT" if direction.endswith("LEFT") else "RIGHT"
@@ -73,13 +73,21 @@ class Turner:
         self.pre_driving = tight and not skip_forward_approach
 
         if tight:
-            self.arc_speeds = (-80, 50) if self.side == "LEFT" else (50, -80)
+            if direction.startswith("NEXT_BRANCH_"):
+                # Adjacent branch: forward arc (both wheels forward), not pivot.
+                # Do not change the existing NEXT_BRANCH capture/align logic.
+                self.arc_speeds = (
+                    cfg.NEXT_BRANCH_ARC_LEFT_DRIVE if self.side == "LEFT"
+                    else cfg.NEXT_BRANCH_ARC_RIGHT_DRIVE
+                )
+            else:
+                self.arc_speeds = (-80, 50) if self.side == "LEFT" else (50, -80)
             if self.pre_driving:
                 self.navigator.left_motor.Forward(80)
                 self.navigator.right_motor.Forward(80)
             else:
-                # End the timed reverse with immediate rotation, not another
-                # 900 ms of forward travel. Capture timing starts now.
+                # Start the selected arc immediately after the timed follow;
+                # skip the 900 ms forward approach without changing the gate.
                 self.navigator._drive(*self.arc_speeds)
         else:
             self.arc_speeds = (

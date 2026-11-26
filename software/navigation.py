@@ -110,19 +110,21 @@ class Navigator:
         right = values[2] + 3 * values[3]
         self.last_side = -1 if left > right else (1 if right > left else 0)
 
-    def _search(self, turning=False):
-        # Straight-line recovery uses 70; only turn alignment stays at 30.
+    def _search(self, turning=False, speed_scale=1.0):
+        # The timed post-reverse recovery can lower base PWM, but does not
+        # change ARC_ALIGN_STEP or the left/right steering correction.
         correction = cfg.ARC_ALIGN_STEP * self.last_side
         left_base = cfg.ARC_ALIGN_LEFT_PWM if turning else cfg.BASE_SPEED
         right_base = cfg.ARC_ALIGN_RIGHT_PWM if turning else cfg.BASE_SPEED
-        self._drive(left_base + correction, right_base - correction)
+        self._drive(left_base * speed_scale + correction,
+                    right_base * speed_scale - correction)
 
-    def _follow_or_recover(self, values, now):
+    def _follow_or_recover(self, values, now, forward_speed_scale=1.0):
         count = sum(values)
         if 0 < count <= 2:
             self.lost_since = None
             self._remember_side(values)
-            self.follower.update(values)
+            self.follower.update(values, forward_speed_scale=forward_speed_scale)
             return "MOVING"
 
         if self.lost_since is None:
@@ -139,7 +141,7 @@ class Navigator:
                 return "ARRIVED"
             print("NAV line_search_timeout", values)
             return "LOST"
-        self._search()
+        self._search(speed_scale=forward_speed_scale)
         return "MOVING"
 
     def turn(self, direction, skip_forward_approach=False):
@@ -208,6 +210,12 @@ class Navigator:
         # immediately after the short turn. No extra white-line timer or
         # minimum post-turn wait is required.
         if isinstance(action, tuple) and action[0] == "STOP":
+            # Only a rack pickup spur ends in STOP 0000. Slow its forward
+            # base PWM without changing the line-follower error or Kp.
+            branch_speed_scale = (
+                cfg.BRANCH_FORWARD_SPEED / cfg.BASE_SPEED
+                if action == ("STOP", "0000") else 1.0
+            )
             bits = "".join(str(v) for v in values)
             if action == ("STOP", "0000") and self.branch_stop_guard:
                 if 0 < count <= 2:
@@ -224,7 +232,9 @@ class Navigator:
                             print("NEXT_BRANCH end confirmed")
                             return "ARRIVED"
                     # Too early, or not black long enough: attempt line recovery.
-                    return self._follow_or_recover(values, now)
+                    return self._follow_or_recover(
+                        values, now, forward_speed_scale=branch_speed_scale
+                    )
                 else:
                     self.branch_black_since = None
             elif bits == action[1]:
@@ -232,9 +242,12 @@ class Navigator:
                 self.mode = "ARRIVED"
                 return "ARRIVED"
             if count >= 3:
-                self._drive(cfg.BASE_SPEED, cfg.BASE_SPEED)
+                self._drive(cfg.BASE_SPEED * branch_speed_scale,
+                            cfg.BASE_SPEED * branch_speed_scale)
                 return "MOVING"
-            return self._follow_or_recover(values, now)
+            return self._follow_or_recover(
+                values, now, forward_speed_scale=branch_speed_scale
+            )
         if count >= 3:
             if self.junction_ready:
                 if self.index >= len(actions):

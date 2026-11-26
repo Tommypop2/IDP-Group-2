@@ -32,7 +32,7 @@ class LineFollower:
         self.last_reverse_correction = 0
         self.reverse_centered_at = None
 
-    def update(self, values=None, reverse=False):
+    def update(self, values=None, reverse=False, forward_speed_scale=1.0):
 
         # White = 1, Black = 0。
         number_of_white_sensors = sum(values)  # type: ignore
@@ -77,8 +77,10 @@ class LineFollower:
             self.last_reverse_correction = 0
             self.reverse_centered_at = None
             correction = self.proportional_gain * error
-        left_base = REVERSE_LEFT_SPEED if reverse else self.left_base_speed
-        right_base = REVERSE_RIGHT_SPEED if reverse else self.right_base_speed
+        # Slow forward follow scales only the base PWM. Kp and the error-based
+        # steering correction are exactly the same as normal line following.
+        left_base = REVERSE_LEFT_SPEED if reverse else self.left_base_speed * forward_speed_scale
+        right_base = REVERSE_RIGHT_SPEED if reverse else self.right_base_speed * forward_speed_scale
         left_speed = max(0, min(100, left_base + correction))
         right_speed = max(0, min(100, right_base - correction))
 
@@ -87,6 +89,7 @@ class LineFollower:
             self.left_motor.Reverse(left_speed)
             self.right_motor.Reverse(right_speed)
         else:
+            # Apply the unchanged P correction to the selected base speeds.
             self.left_motor.Forward(left_speed)
             self.right_motor.Forward(right_speed)
         return "FOLLOWING"
