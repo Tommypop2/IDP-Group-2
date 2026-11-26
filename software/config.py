@@ -16,9 +16,9 @@ BASE_SPEED = 70
 BASE_LEFT_SPEED = 70
 BASE_RIGHT_SPEED = 70
 # Reverse along the line also uses the same base PWM.
-REVERSE_LEFT_SPEED = 55
-REVERSE_RIGHT_SPEED = 55
-PROPORTIONAL_GAIN = 32
+REVERSE_LEFT_SPEED = 65
+REVERSE_RIGHT_SPEED = 65
+PROPORTIONAL_GAIN = 48
 # Separate steering strength for reversing along the line.
 # Start at 40; tune on the actual robot if it oscillates.
 REVERSE_PROPORTIONAL_GAIN = 40
@@ -52,7 +52,7 @@ ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
 # Minimum actual arc duration for TIGHT_LEFT/TIGHT_RIGHT, counted AFTER
 # their existing 900 ms forward approach rather than from turn start.
 TIGHT_ARC_MIN_MS = 3000
-ARC_ALIGN_MS = 60
+ARC_ALIGN_MS = 300
 ARC_TIMEOUT_MS = 500000
 
 # Initial low-speed alignment settings; calibrate on the actual chassis.
@@ -107,7 +107,7 @@ SIMULATED_HALL_RESULTS = {}  # e.g. {"A1L": "SOUTH", "B2L": "NORTH"}
 
 # A skipped/neutral rack going to its adjacent rack backs out for a fixed
 # duration, then starts NEXT_BRANCH_LEFT/RIGHT without looking for 3+ white.
-SKIPPED_RACK_REVERSE_MS = 4000
+SKIPPED_RACK_REVERSE_MS = 5750
 
 # Additional dynamic-route turn gates (the existing normal/tight gates are unchanged).
 NEXT_BRANCH_MIN_MS = 500
