@@ -52,7 +52,7 @@ ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
 # Minimum actual arc duration for TIGHT_LEFT/TIGHT_RIGHT, counted AFTER
 # their existing 900 ms forward approach rather than from turn start.
 TIGHT_ARC_MIN_MS = 3000
-ARC_ALIGN_MS = 300
+ARC_ALIGN_MS = 60
 ARC_TIMEOUT_MS = 500000
 
 # Initial low-speed alignment settings; calibrate on the actual chassis.
@@ -85,19 +85,23 @@ RIGHT_TOF_SCL = 19
 CARGO_RED_LED_PIN = 16
 CARGO_GREEN_LED_PIN = 17
 
-# Hall test settings.
+# Hall sensor pin.
 HALL_ADC_PIN = 28
-HALL_THRESHOLD = 3000  # ADC counts from the no-magnet startup baseline
+
+# Measure at the stopped pickup position with N, S and a non-magnetic object.
+# For this mounting, verify that north reads high and south reads low.
+HALL_NORTH_MIN = None
+HALL_SOUTH_MAX = None
 
 # Inclusive object distance range at a junction (mm). Set both after testing.
 JUNCTION_OBJECT_MIN_MM = None  # Exclude the nearer wall.
 JUNCTION_OBJECT_MAX_MM = None  # Exclude distant returns.
 
 
-# Level 1 mission configuration.
+# Level 1 mission configuration. No Hall measurements have been calibrated yet.
 # DISABLED: visit each rack and skip gripping; these are NOT confirmed Hall results.
 # SIMULATED: explicitly supplied test poles; any missing rack is skipped.
-# REAL: keep magnets away at startup while the Hall sensor measures its baseline.
+# REAL: use the physical Hall ADC after calibrating both thresholds.
 HALL_MODE = "DISABLED"  # "DISABLED", "SIMULATED" or "REAL"
 SIMULATED_HALL_RESULTS = {}  # e.g. {"A1L": "SOUTH", "B2L": "NORTH"}
 

@@ -14,6 +14,7 @@ import config as cfg
 
 
 class Turner:
+    
     """Execute one left/right turn across repeated navigation updates.
 
     A ``Navigator`` provides the existing sensors, motors and alignment helpers.
