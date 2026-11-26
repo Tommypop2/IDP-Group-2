@@ -110,19 +110,7 @@ def navigation_step(navigator):
     return navigator.update()
 
 
-def validate_hall_mode():
-    """Do not use unknown ADC thresholds or silently fabricate Hall results."""
-    if cfg.HALL_MODE not in ("DISABLED", "SIMULATED", "REAL"):
-        raise ValueError("Invalid HALL_MODE: " + str(cfg.HALL_MODE))
-    if cfg.HALL_MODE == "REAL":
-        if cfg.HALL_NORTH_MIN is None or cfg.HALL_SOUTH_MAX is None:
-            raise ValueError("Calibrate both Hall thresholds before REAL mode")
-        if cfg.HALL_SOUTH_MAX >= cfg.HALL_NORTH_MIN:
-            raise ValueError("Hall SOUTH threshold must be below NORTH threshold")
-
-
 def main():
-    validate_hall_mode()
     red_led = Pin(cfg.CARGO_RED_LED_PIN, Pin.OUT, value=0)
     if ResetHandler().in_reset_state():
         # Abort safely instead of entering a second endless waiting loop.
@@ -130,9 +118,9 @@ def main():
         print("Reset hold active; no motors started")
         return
 
+    cargo_source = CargoPoleSource()
     navigator = make_navigator()
     gripper_motor = ServoMotor(jaw_pin=cfg.JAW_SERVO_PIN)
-    cargo_source = CargoPoleSource()
     gripper = Gripper(gripper_motor, cargo_source)
     green_led = Pin(cfg.CARGO_GREEN_LED_PIN, Pin.OUT, value=0)
     blinker = LEDBlinker(Pin(14, Pin.OUT), 1)

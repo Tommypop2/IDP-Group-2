@@ -40,11 +40,9 @@ For **real Hall readings**, set:
 
 ```python
 HALL_MODE = "REAL"
-HALL_NORTH_MIN = ...  # calibrated ADC threshold
-HALL_SOUTH_MAX = ...  # calibrated ADC threshold
 ```
 
-Both thresholds must be measured with the real Hall sensor, at the pickup distance, with each magnet and a neutral object; `SOUTH_MAX` must be less than `NORTH_MIN`. `REAL` mode refuses to start when either threshold is unset.
+Keep magnets away from the gripper at startup until the baseline is printed. The robot averages 100 samples for this baseline and 20 per pickup. A reading more than 3000 counts above the baseline gives `NORTH`, more than 3000 below gives `SOUTH`, and everything in between gives `DISTRACTOR`.
 
 ## Starting and loading
 

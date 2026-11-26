@@ -3,7 +3,7 @@ from typing import Literal
 import config as cfg
 
 from machine import Pin
-from utime import ticks_ms, ticks_diff
+from utime import sleep_ms, ticks_ms, ticks_diff
 
 
 class LineSensors:
@@ -54,6 +54,11 @@ class GripperSensors:
         self.left_distance_sensor = left_distance_sensor
         self.right_distance_sensor = right_distance_sensor
         self.hall_adc = hall_adc
+        if hall_adc is not None:
+            print("Calibrating Hall - keep magnets away...")
+            sleep_ms(1000)
+            self.hall_baseline = self._read_hall_avg(100)
+            print("Hall baseline:", self.hall_baseline)
 
     def read_left_distance(self):
         """Return the distance in mm on the left side of the vehicle."""
@@ -67,14 +72,16 @@ class GripperSensors:
         """Return the raw Hall ADC reading (0 to 65535), as in the Hall test."""
         return self.hall_adc.read_u16()
 
+    def _read_hall_avg(self, samples=20):
+        total = 0
+        for _ in range(samples):
+            total += self.read_hall()
+            sleep_ms(2)
+        return total // samples
+
     def read_pole(self):
         """Classify a known object only when stopped close to it at pickup."""
-        north = cfg.HALL_NORTH_MIN
-        south = cfg.HALL_SOUTH_MAX
-
-        reading = self.read_hall()
-        if reading >= north:
-            return "NORTH"
-        if reading <= south:
-            return "SOUTH"
+        delta = self._read_hall_avg() - self.hall_baseline
+        if abs(delta) > cfg.HALL_THRESHOLD:
+            return "NORTH" if delta > 0 else "SOUTH"
         return "DISTRACTOR"
