@@ -85,25 +85,16 @@ RIGHT_TOF_SCL = 19
 CARGO_RED_LED_PIN = 16
 CARGO_GREEN_LED_PIN = 17
 
-# Hall sensor pin.
+# Hall pickup settings. REAL measures its baseline with the gripper away from magnets.
+HALL_MODE = "DISABLED"  # DISABLED, SIMULATED, or REAL
 HALL_ADC_PIN = 28
-
-# Measure at the stopped pickup position with N, S and a non-magnetic object.
-# For this mounting, verify that north reads high and south reads low.
-HALL_NORTH_MIN = None
-HALL_SOUTH_MAX = None
+HALL_THRESHOLD = 3000  # ADC counts above or below the no-magnet baseline.
+SIMULATED_HALL_RESULTS = {}  # e.g. {"A1L": "SOUTH", "B2L": "NORTH"}
 
 # Inclusive object distance range at a junction (mm). Set both after testing.
 JUNCTION_OBJECT_MIN_MM = None  # Exclude the nearer wall.
 JUNCTION_OBJECT_MAX_MM = None  # Exclude distant returns.
 
-
-# Level 1 mission configuration. No Hall measurements have been calibrated yet.
-# DISABLED: visit each rack and skip gripping; these are NOT confirmed Hall results.
-# SIMULATED: explicitly supplied test poles; any missing rack is skipped.
-# REAL: use the physical Hall ADC after calibrating both thresholds.
-HALL_MODE = "DISABLED"  # "DISABLED", "SIMULATED" or "REAL"
-SIMULATED_HALL_RESULTS = {}  # e.g. {"A1L": "SOUTH", "B2L": "NORTH"}
 
 # A skipped/neutral rack going to its adjacent rack backs out for a fixed
 # duration, then starts NEXT_BRANCH_LEFT/RIGHT without looking for 3+ white.

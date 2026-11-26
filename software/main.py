@@ -19,29 +19,24 @@ from sensors import GripperSensors, LineSensors
 
 
 class CargoPoleSource:
-    """Optional Hall input: real ADC, explicitly simulated readings, or disabled."""
+    """Supply a pole for each pickup, or None when Hall is disabled."""
 
-    def __init__(self):
-        self.pickup = None
-        self.actual = None
-        if cfg.HALL_MODE == "REAL":
-            # This uses the uploaded GripperSensors implementation; ranging is
-            # not needed for the Level 1 no-distance-sensor strategy.
-            self.actual = GripperSensors(None, None, ADC(Pin(cfg.HALL_ADC_PIN)))
+    def __init__(self, mode):
+        self.mode = mode
+        if mode == "REAL":
+            self.sensor = GripperSensors(None, None, ADC(Pin(cfg.HALL_ADC_PIN)))
 
-    def read_pole(self):
-        if cfg.HALL_MODE == "REAL":
-            return self.actual.read_pole()
-        if cfg.HALL_MODE == "SIMULATED":
-            rack = self.pickup[:-7] if self.pickup and self.pickup.endswith("_PICKUP") else self.pickup
+    def read_pole(self, pickup):
+        if self.mode == "REAL":
+            return self.sensor.read_pole()
+        if self.mode == "SIMULATED":
+            rack = pickup.split("_PICKUP")[0]
             result = cfg.SIMULATED_HALL_RESULTS.get(rack, "DISTRACTOR")
             if result not in ("NORTH", "SOUTH", "DISTRACTOR"):
                 raise ValueError("Invalid simulated Hall result: " + str(result))
             print("SIMULATED Hall", rack, "->", result)
             return result
-        # This should not normally be called in DISABLED mode; main skips the
-        # pickup instead of interpreting an unavailable sensor as real data.
-        return "DISTRACTOR"
+        return None
 
 
 def make_navigator():
@@ -128,19 +123,7 @@ def navigation_step(navigator):
     return navigator.update()
 
 
-def validate_hall_mode():
-    """Do not use unknown ADC thresholds or silently fabricate Hall results."""
-    if cfg.HALL_MODE not in ("DISABLED", "SIMULATED", "REAL"):
-        raise ValueError("Invalid HALL_MODE: " + str(cfg.HALL_MODE))
-    if cfg.HALL_MODE == "REAL":
-        if cfg.HALL_NORTH_MIN is None or cfg.HALL_SOUTH_MAX is None:
-            raise ValueError("Calibrate both Hall thresholds before REAL mode")
-        if cfg.HALL_SOUTH_MAX >= cfg.HALL_NORTH_MIN:
-            raise ValueError("Hall SOUTH threshold must be below NORTH threshold")
-
-
 def main():
-    validate_hall_mode()
     red_led = Pin(cfg.CARGO_RED_LED_PIN, Pin.OUT, value=0)
     if ResetHandler().in_reset_state():
         # Abort safely instead of entering a second endless waiting loop.
@@ -148,10 +131,11 @@ def main():
         print("Reset hold active; no motors started")
         return
 
+    # REAL samples the no-magnet baseline here, before the motors are initialized.
+    cargo_source = CargoPoleSource(cfg.HALL_MODE)
     navigator = make_navigator()
     gripper_motor = ServoMotor(jaw_pin=cfg.JAW_SERVO_PIN)
-    cargo_source = CargoPoleSource()
-    gripper = Gripper(gripper_motor, cargo_source)
+    gripper = Gripper(gripper_motor)
     green_led = Pin(cfg.CARGO_GREEN_LED_PIN, Pin.OUT, value=0)
     blinker = LEDBlinker(Pin(14, Pin.OUT), 1)
 
@@ -199,24 +183,17 @@ def main():
                     break
 
             elif phase == "READ_HALL" and not opening_at_start:
-                if cfg.HALL_MODE == "DISABLED":
-                    # Without real readings we cannot distinguish a pole from
-                    # an empty slot. Visit and skip, without closing the jaw.
-                    print("Visited", pickup, ": Hall not available, skipping cargo")
+                pole = cargo_source.read_pole(pickup)
+                if pole in ("NORTH", "SOUTH"):
+                    red_led.value(pole == "NORTH")
+                    green_led.value(pole == "SOUTH")
+                    gripper.begin_pickup(pole)
+                    phase = "GRIPPING"
+                else:
+                    print("Skipping", pickup, pole or "Hall disabled")
                     traversal.finish_slot(pickup)
                     next_destination = traversal.next_destination()
                     phase = "LEAVE_SPUR"
-                else:
-                    cargo_source.pickup = pickup
-                    if gripper.begin_pickup() == "DISTRACTOR":
-                        print(pickup, "neutral/distractor", "(SIMULATED)" if cfg.HALL_MODE == "SIMULATED" else "")
-                        traversal.finish_slot(pickup)
-                        next_destination = traversal.next_destination()
-                        phase = "LEAVE_SPUR"
-                    else:
-                        red_led.value(gripper.cargo_pole == "NORTH")
-                        green_led.value(gripper.cargo_pole == "SOUTH")
-                        phase = "GRIPPING"
 
             elif phase in ("GRIPPING", "DROPPING"):
                 result, pole = gripper.update()
