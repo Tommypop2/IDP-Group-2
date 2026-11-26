@@ -117,3 +117,8 @@ SKIPPED_RACK_FOLLOW_MS = 300
 NEXT_BRANCH_MIN_MS = 800
 RACK_270_MIN_MS = 3000
 DEPOT_ENTRY_MIN_MS = 400  # Existing immediate STOP 1111 tight-turn override.
+
+# Only applies to STOP 0000 after a NEXT_BRANCH short turn.
+# Once the line has been seen again, 0000 must persist for this long.
+# Earlier/transient 0000 goes to normal line recovery instead of ARRIVED.
+NEXT_BRANCH_STOP_BLACK_MS = 180

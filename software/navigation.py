@@ -50,6 +50,10 @@ class Navigator:
         self.reverser = ReverseController(self)
         self.route = None
         self.mode = "SEEKING"
+        # Only the end of an adjacent NEXT_BRANCH spur needs STOP protection.
+        self.branch_stop_guard = False
+        self.branch_line_seen = False
+        self.branch_black_since = None
 
     def set_route(self, route):
         if route not in self.ROUTES:
@@ -62,6 +66,9 @@ class Navigator:
         self.junction_ready = True
         self.lost_since = None
         self.last_side = 0
+        self.branch_stop_guard = False
+        self.branch_line_seen = False
+        self.branch_black_since = None
 
     def _drive(self, left, right):
         # Signed PWM commands: positive drives forward; negative drives reverse.
@@ -80,8 +87,16 @@ class Navigator:
         self.follower.stop()
 
     def record_turn_end(self):
-        """Clear the recovery timer when a turn finishes."""
+        """Require a fresh line sighting before accepting NEXT_BRANCH STOP 0000."""
         self.lost_since = None
+        actions = self.ROUTES.get(self.route, ())
+        next_action = actions[self.index] if self.index < len(actions) else None
+        self.branch_stop_guard = (
+            self.turner.direction in ("NEXT_BRANCH_LEFT", "NEXT_BRANCH_RIGHT")
+            and next_action == ("STOP", "0000")
+        )
+        self.branch_line_seen = False
+        self.branch_black_since = None
 
     def record_straight_end(self):
         """Clear the recovery timer when a straight crossing finishes."""
@@ -189,14 +204,33 @@ class Navigator:
 
         # action_ahead = actions[self.index + 1] if self.index + 1 < len(actions) else None
         print(actions, self.index, action, values, count, self.junction_ready)
-        # Handle a sensor-triggered STOP without treating it as a turn.
+        # STOP 0000 on an adjacent spur: avoid reacting to a transient loss
+        # immediately after the short turn. No extra white-line timer or
+        # minimum post-turn wait is required.
         if isinstance(action, tuple) and action[0] == "STOP":
-            if "".join(str(v) for v in values) == action[1]:
+            bits = "".join(str(v) for v in values)
+            if action == ("STOP", "0000") and self.branch_stop_guard:
+                if 0 < count <= 2:
+                    # One ordinary line sighting AFTER the turn is sufficient.
+                    self.branch_line_seen = True
+                    self.branch_black_since = None
+                elif count == 0:
+                    if self.branch_line_seen:
+                        if self.branch_black_since is None:
+                            self.branch_black_since = now
+                        elif ticks_diff(now, self.branch_black_since) >= cfg.NEXT_BRANCH_STOP_BLACK_MS:
+                            self.stop()
+                            self.mode = "ARRIVED"
+                            print("NEXT_BRANCH end confirmed")
+                            return "ARRIVED"
+                    # Too early, or not black long enough: attempt line recovery.
+                    return self._follow_or_recover(values, now)
+                else:
+                    self.branch_black_since = None
+            elif bits == action[1]:
                 self.stop()
                 self.mode = "ARRIVED"
                 return "ARRIVED"
-            # Keep moving until the exact STOP sensor pattern is detected.
-            # A three-white junction is not a turn instruction here.
             if count >= 3:
                 self._drive(cfg.BASE_SPEED, cfg.BASE_SPEED)
                 return "MOVING"
