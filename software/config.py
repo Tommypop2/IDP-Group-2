@@ -16,9 +16,9 @@ BASE_SPEED = 70
 BASE_LEFT_SPEED = 70
 BASE_RIGHT_SPEED = 70
 # Reverse along the line also uses the same base PWM.
-REVERSE_LEFT_SPEED = 65
-REVERSE_RIGHT_SPEED = 65
-PROPORTIONAL_GAIN = 48
+REVERSE_LEFT_SPEED = 55
+REVERSE_RIGHT_SPEED = 55
+PROPORTIONAL_GAIN = 32
 # Separate steering strength for reversing along the line.
 # Start at 40; tune on the actual robot if it oscillates.
 REVERSE_PROPORTIONAL_GAIN = 40
@@ -107,9 +107,13 @@ SIMULATED_HALL_RESULTS = {}  # e.g. {"A1L": "SOUTH", "B2L": "NORTH"}
 
 # A skipped/neutral rack going to its adjacent rack backs out for a fixed
 # duration, then starts NEXT_BRANCH_LEFT/RIGHT without looking for 3+ white.
-SKIPPED_RACK_REVERSE_MS = 5750
+SKIPPED_RACK_REVERSE_MS = 8250
+# After the timed reverse, drive forward using the normal P line follower
+# for this many milliseconds before starting NEXT_BRANCH_LEFT/RIGHT.
+# This applies only to adjacent skipped-rack legs, NOT reverse-to-junction.
+SKIPPED_RACK_FOLLOW_MS = 300
 
 # Additional dynamic-route turn gates (the existing normal/tight gates are unchanged).
-NEXT_BRANCH_MIN_MS = 500
+NEXT_BRANCH_MIN_MS = 800
 RACK_270_MIN_MS = 3000
 DEPOT_ENTRY_MIN_MS = 400  # Existing immediate STOP 1111 tight-turn override.

@@ -68,8 +68,8 @@ def start_leg(navigator, origin, destination, direct_short_turn=False):
     navigator.ROUTES = {destination: actions}
     print("Route", origin, "->", destination, actions)
     if origin == "START" or direct_short_turn:
-        # After the timed 1500 ms rack reverse, the adjacent short turn starts
-        # rotating immediately. A turn after reverse-to-junction still uses the
+        # After the timed 1500 ms rack reverse and short forward P-follow,
+        # the adjacent turn rotates immediately. Reverse-to-junction uses the
         # original 900 ms forward approach.
         navigator.set_route(destination)
         navigator.index = 1
@@ -79,6 +79,24 @@ def start_leg(navigator, origin, destination, direct_short_turn=False):
         # The uploaded ReverseController consumes route action 0 at the first
         # 3+/4-white junction and runs the same Turner after a 100 ms pause.
         navigator.reverse_to_junction(destination)
+
+
+def forward_follow_before_short_turn(navigator):
+    """Follow the line after timed reverse, without consuming junction actions.
+
+    During this short timed phase the normal P controller handles 1-2 white
+    sensors. A wide junction is driven through without invoking Navigator's
+    route handler; on 0000 use the existing brief line-search correction.
+    """
+    values = navigator.sensors.read()
+    count = sum(values)
+    if 0 < count <= 2:
+        navigator._remember_side(values)
+        navigator.follower.update(values)
+    elif count >= 3:
+        navigator._drive(cfg.BASE_LEFT_SPEED, cfg.BASE_RIGHT_SPEED)
+    else:
+        navigator._search()
 
 
 def navigation_step(navigator):
@@ -110,7 +128,19 @@ def navigation_step(navigator):
     return navigator.update()
 
 
+def validate_hall_mode():
+    """Do not use unknown ADC thresholds or silently fabricate Hall results."""
+    if cfg.HALL_MODE not in ("DISABLED", "SIMULATED", "REAL"):
+        raise ValueError("Invalid HALL_MODE: " + str(cfg.HALL_MODE))
+    if cfg.HALL_MODE == "REAL":
+        if cfg.HALL_NORTH_MIN is None or cfg.HALL_SOUTH_MAX is None:
+            raise ValueError("Calibrate both Hall thresholds before REAL mode")
+        if cfg.HALL_SOUTH_MAX >= cfg.HALL_NORTH_MIN:
+            raise ValueError("Hall SOUTH threshold must be below NORTH threshold")
+
+
 def main():
+    validate_hall_mode()
     red_led = Pin(cfg.CARGO_RED_LED_PIN, Pin.OUT, value=0)
     if ResetHandler().in_reset_state():
         # Abort safely instead of entering a second endless waiting loop.
@@ -118,9 +148,9 @@ def main():
         print("Reset hold active; no motors started")
         return
 
-    cargo_source = CargoPoleSource()
     navigator = make_navigator()
     gripper_motor = ServoMotor(jaw_pin=cfg.JAW_SERVO_PIN)
+    cargo_source = CargoPoleSource()
     gripper = Gripper(gripper_motor, cargo_source)
     green_led = Pin(cfg.CARGO_GREEN_LED_PIN, Pin.OUT, value=0)
     blinker = LEDBlinker(Pin(14, Pin.OUT), 1)
@@ -132,6 +162,7 @@ def main():
     next_destination = None
     back_out_started = None
     back_out_ms = None
+    follow_started = None
     direct_short_turn = False
 
     print("Level 1 HALL_MODE:", cfg.HALL_MODE)
@@ -183,14 +214,14 @@ def main():
                         next_destination = traversal.next_destination()
                         phase = "LEAVE_SPUR"
                     else:
-                        red_led.value(gripper.cargo_pole == "NORTH")
-                        green_led.value(gripper.cargo_pole == "SOUTH")
                         phase = "GRIPPING"
 
             elif phase in ("GRIPPING", "DROPPING"):
                 result, pole = gripper.update()
                 if result == "COMPLETE":
                     if phase == "GRIPPING":
+                        red_led.value(pole == "NORTH")
+                        green_led.value(pole == "SOUTH")
                         next_destination = DEPOT_FOR_POLE[pole]
                         print(pickup, pole, "->", next_destination)
                     else:
@@ -203,15 +234,37 @@ def main():
 
             elif phase == "BACKING_OUT":
                 if ticks_diff(now, back_out_started) >= back_out_ms:
+                    if direct_short_turn:
+                        # Fixed 1500 ms reverse -> timed forward P following
+                        # -> immediately rotate into the adjacent branch.
+                        follow_started = now
+                        phase = "FOLLOW_BEFORE_TURN"
+                        print("Forward P follow", cfg.SKIPPED_RACK_FOLLOW_MS,
+                              "ms before", route_for(destination, next_destination)[0])
+                        # Apply the first forward PWM command immediately;
+                        # do not leave the old reverse command on for 20 ms.
+                        forward_follow_before_short_turn(navigator)
+                    else:
+                        # Cargo/depot and non-adjacent legs: unchanged.
+                        start_leg(navigator, destination, next_destination)
+                        destination = next_destination
+                        phase = "DRIVING"
+
+            elif phase == "FOLLOW_BEFORE_TURN":
+                if ticks_diff(now, follow_started) >= cfg.SKIPPED_RACK_FOLLOW_MS:
                     start_leg(navigator, destination, next_destination,
-                              direct_short_turn=direct_short_turn)
+                              direct_short_turn=True)
                     destination = next_destination
                     phase = "DRIVING"
+                else:
+                    forward_follow_before_short_turn(navigator)
 
             if phase == "LEAVE_SPUR":
                 # A skipped rack moving to the *adjacent* rack already has a
-                # NEXT_BRANCH route action. Reverse for a fixed 1500 ms and
-                # then run that short turn directly, without junction search.
+                # NEXT_BRANCH route action. Reverse for a fixed 1500 ms,
+                # follow forward for a short configurable time, then turn.
+                # Do not run Navigator.update() here: it could consume a
+                # junction action before the intended short turn.
                 # Cargo deliveries, depot exits and non-adjacent legs retain
                 # the original reverse-to-junction process.
                 first_action = route_for(destination, next_destination)[0]
@@ -221,7 +274,7 @@ def main():
                     navigator.right_motor.Reverse(40)
                     back_out_ms = cfg.SKIPPED_RACK_REVERSE_MS
                     print("Timed reverse", destination, "->", next_destination,
-                          back_out_ms, "ms; then", first_action)
+                          back_out_ms, "ms; then forward P follow, then", first_action)
                 else:
                     back_out_ms = begin_back_out(navigator, destination)
                 back_out_started = ticks_ms()
