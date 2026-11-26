@@ -4,7 +4,7 @@ import config
 
 
 class Gripper:
-    def __init__(self, motor, sensors):
+    def __init__(self, motor, sensors=None):
         self.motor = motor
         self.sensors = sensors
         self.state = "IDLE"
@@ -12,6 +12,8 @@ class Gripper:
 
     def check_cargo(self, scan_side):
         """Return True for cargo, False for an empty slot, or None for no reading."""
+        if self.sensors is None:
+            return None
         if scan_side == "LEFT":
             read_distance = self.sensors.read_left_distance
         if scan_side == "RIGHT":
@@ -26,16 +28,8 @@ class Gripper:
             return None
         return config.JUNCTION_OBJECT_MIN_MM <= distance_mm <= config.JUNCTION_OBJECT_MAX_MM
 
-    def begin_pickup(self):
-        """Read Hall once at the stopped pickup position, before closing."""
-        self.cargo_pole = None
-        pole = self.sensors.read_pole()
-        if pole == "DISTRACTOR":
-            self.state = "DISTRACTOR"
-            return self.state
-        if pole not in ("NORTH", "SOUTH"):
-            raise ValueError("Unexpected Hall result: " + str(pole))
-
+    def begin_pickup(self, pole):
+        """Close the jaw and keep the detected pole for depot selection."""
         self.motor.close_jaw()
         self.cargo_pole = pole
         self.state = "GRIPPING"
