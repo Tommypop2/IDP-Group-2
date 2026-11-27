@@ -1,7 +1,7 @@
 from line_follow import LineFollower
 from motor import Motor
 import config as cfg
-from navigation import Navigator
+from software.Controller import Controller
 from sensors import LineSensors
 from utime import sleep_ms
 
@@ -11,7 +11,7 @@ def main():
     right_motor = Motor(cfg.RIGHT_DIR, cfg.RIGHT_PWM)
     sensors = LineSensors(cfg.IR_PINS)
     follower = LineFollower(sensors, left_motor, right_motor)
-    navigator = Navigator(sensors, follower)
+    navigator = Controller(sensors, follower)
 
 
     navigator.left_motor.Reverse(cfg.REVERSE_LEFT_SPEED)

@@ -14,7 +14,7 @@ def clamp(a, b):
     return max(-100, min(100, a)), max(-100, min(100, b))
 
 
-class Navigator:
+class Controller:
     ROUTES = {
         #"GO_TO_PICKUP": ("STRAIGHT","STRAIGHT","LEFT",("STOP", "0000"),),
         "GO_TO_PICKUP": (

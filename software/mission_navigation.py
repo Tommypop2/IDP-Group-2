@@ -6,7 +6,7 @@ Low-level controllers remain in navigation.py, turner.py, and line_follow.py.
 import config as cfg
 from line_follow import LineFollower
 from motor import Motor
-from navigation import Navigator
+from software.Controller import Controller
 from routes import RACK_AT_DEPOT, route_for
 from sensors import LineSensors
 
@@ -16,7 +16,7 @@ def make_navigator():
     left_motor = Motor(cfg.LEFT_DIR, cfg.LEFT_PWM)
     right_motor = Motor(cfg.RIGHT_DIR, cfg.RIGHT_PWM)
     sensors = LineSensors(cfg.IR_PINS)
-    return Navigator(sensors, LineFollower(sensors, left_motor, right_motor))
+    return Controller(sensors, LineFollower(sensors, left_motor, right_motor))
 
 
 def begin_back_out(navigator, origin):
