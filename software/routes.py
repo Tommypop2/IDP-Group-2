@@ -24,7 +24,7 @@ OPPOSITE = {"NORTH": "SOUTH", "SOUTH": "NORTH", "EAST": "WEST", "WEST": "EAST"}
 class LevelOneTraversal:
     def __init__(self):
         self.next_row = {"A": 1, "B": 1}
-        self.preferred_rack = "B"
+        self.preferred_rack = "A"
 
     def next_destination(self):
         other_rack = "B" if self.preferred_rack == "A" else "A"

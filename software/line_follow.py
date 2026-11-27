@@ -32,7 +32,7 @@ class LineFollower:
         self.last_reverse_correction = 0
         self.reverse_centered_at = None
 
-    def update(self, values=None, reverse=False, forward_speed_scale=1.0):
+    def update(self, values=None, reverse=False, forward_speed_scale=1.0, reverse_overshoot=True):
 
         # White = 1, Black = 0。
         number_of_white_sensors = sum(values)  # type: ignore
@@ -56,7 +56,13 @@ class LineFollower:
         # Reverse targets the centre (0110), but briefly keeps a fraction of
         # the previous correction after reaching it to reduce angular offset.
         if reverse:
-            if values == [0, 1, 1, 0]:
+            if not reverse_overshoot:
+                # Timed reverse: use ordinary reverse P correction without
+                # retaining any correction after returning to the centre.
+                correction = -self.reverse_proportional_gain * error
+                self.last_reverse_correction = 0
+                self.reverse_centered_at = None
+            elif values == [0, 1, 1, 0]:
                 if self.last_reverse_correction and self.reverse_centered_at is None:
                     self.reverse_centered_at = ticks_ms()
                 if (

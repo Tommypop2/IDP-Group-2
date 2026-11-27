@@ -56,8 +56,8 @@ ARC_RIGHT_DRIVE = (90, 20.79)
 # Separate forward-arc commands ONLY for moving to the next adjacent rack branch.
 # (left PWM %, right PWM %); these default to the current normal arc values.
 # Tuning these does not change LEFT/RIGHT, TIGHT, or RACK_270 turns.
-NEXT_BRANCH_ARC_LEFT_DRIVE = (20, 50)
-NEXT_BRANCH_ARC_RIGHT_DRIVE = (50, 20)
+NEXT_BRANCH_ARC_LEFT_DRIVE = (20, 55)
+NEXT_BRANCH_ARC_RIGHT_DRIVE = (55, 20)
 ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
 # Minimum actual arc duration for TIGHT_LEFT/TIGHT_RIGHT, counted AFTER
 # their existing 900 ms forward approach rather than from turn start.
@@ -119,12 +119,12 @@ SIMULATED_HALL_RESULTS = {}  # e.g. {"A1L": "SOUTH", "B2L": "NORTH"}
 
 # A skipped/neutral rack going to its adjacent rack backs out for a fixed
 # duration, then starts NEXT_BRANCH_LEFT/RIGHT without looking for 3+ white.
-SKIPPED_RACK_REVERSE_MS = 8000
+SKIPPED_RACK_REVERSE_MS = 7500
 # After the timed reverse, forward-follow more slowly before a short turn.
 # 0.70 scales only the base forward PWM (70 -> 49).
 # P gain, error formula and steering correction stay identical to normal follow.
-SKIPPED_RACK_FOLLOW_SPEED_SCALE = 0.70
-SKIPPED_RACK_FOLLOW_MS = 450
+SKIPPED_RACK_FOLLOW_SPEED_SCALE = 0.6
+SKIPPED_RACK_FOLLOW_MS = 2000
 
 # Additional dynamic-route turn gates (the existing normal/tight gates are unchanged).
 NEXT_BRANCH_MIN_MS = 800

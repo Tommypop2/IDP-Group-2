@@ -6,7 +6,7 @@ Low-level controllers remain in navigation.py, turner.py, and line_follow.py.
 import config as cfg
 from line_follow import LineFollower
 from motor import Motor
-from software.Controller import Controller
+from Controller import Controller
 from routes import RACK_AT_DEPOT, route_for
 from sensors import LineSensors
 
@@ -88,7 +88,7 @@ def timed_reverse_line_follow(navigator):
         # outer IR sensors so the existing reverse P control can continue.
         values = [0, values[1], values[2], 0]
 
-    navigator.follower.update(values, reverse=True)
+    navigator.follower.update(values, reverse=True, reverse_overshoot=False)
 
 
 def navigation_step(navigator):
