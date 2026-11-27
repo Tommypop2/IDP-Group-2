@@ -6,7 +6,7 @@ Low-level controllers remain in navigation.py, turner.py, and line_follow.py.
 import config as cfg
 from line_follow import LineFollower
 from motor import Motor
-from Controller import Controller
+from controller import Controller
 from routes import RACK_AT_DEPOT, route_for
 from sensors import LineSensors
 
