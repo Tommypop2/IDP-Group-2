@@ -125,6 +125,25 @@ class Map:
         return directions
 
 
+class Navigator:
+    position: Node
+
+    def __init__(self, start: Node):
+        self.map = Map(start=start)
+
+    def set_position(self, position: Node):
+        self.position = position
+
+    def navigate(self, target: Node):
+        return self.map.route(self.position, target)
+
+    def next_move(self, target: Node):
+        route = self.navigate(target)
+        return None if route is None else route[0]
+
+    
+
+
 # Graph Definition (Linking all the nodes together)
 
 # Start Node

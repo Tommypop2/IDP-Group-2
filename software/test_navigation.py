@@ -9,5 +9,5 @@ print(path)
 # else:
 #     print(move_direction(path[0], path[1]))
 
-route = map.route(A1L, A2L)[0]
+route = map.route(START, A2L)
 print(route)
