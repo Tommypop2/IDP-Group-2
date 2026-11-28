@@ -1,9 +1,61 @@
 from typing import Literal
 from collections import deque
 
-type Direction = Literal["north", "south", "east", "west", "north_rack", "south_rack"]
-
+type AbsoluteDirection = Literal[
+    "north", "south", "east", "west", "north_rack", "south_rack"
+]
+type RelativeDirection = Literal[
+    "forward", "backward", "left", "right", "left_rack", "right_rack"
+]
 type NodeType = Literal["rack", "depot", "corner", "terminal"]
+
+
+def direction_to_angle(direction: AbsoluteDirection) -> int:
+    if direction == "north":
+        return 0
+    elif direction == "east":
+        return 90
+    elif direction == "south":
+        return 180
+    elif direction == "west":
+        return 270
+    else:
+        raise ValueError(f"Invalid absolute direction: {direction}")
+
+
+def angle_to_direction(angle: int) -> AbsoluteDirection:
+    angle = angle % 360
+    if angle == 0:
+        return "north"
+    elif angle == 90:
+        return "east"
+    elif angle == 180:
+        return "south"
+    elif angle == 270:
+        return "west"
+    else:
+        raise ValueError(f"Invalid angle: {angle}")
+
+
+def absolute_to_relative(
+    abs_direction: AbsoluteDirection, current_abs_direction: AbsoluteDirection
+) -> RelativeDirection:
+    abs_angle = direction_to_angle(abs_direction)
+    current_angle = direction_to_angle(current_abs_direction)
+    relative_angle = abs_angle - current_angle
+    while relative_angle < 0:
+        relative_angle += 360
+    relative_angle %= 360
+    if relative_angle == 0:
+        return "forward"
+    elif relative_angle == 90:
+        return "right"
+    elif relative_angle == 180:
+        return "backward"
+    elif relative_angle == 270:
+        return "left"
+    else:
+        raise ValueError(f"Invalid relative angle: {relative_angle}")
 
 
 class Edge:
@@ -60,7 +112,7 @@ class Node:
 type TurnType = Literal["standard", "tight", "rack"]
 
 
-def move_direction(nodeA: Node, nodeB: Node) -> tuple[Direction, TurnType]:
+def move_direction(nodeA: Node, nodeB: Node) -> tuple[AbsoluteDirection, TurnType]:
     turn_type: TurnType = "standard"
     # If nodeA is the corner into a depot, and nodeB is the depot, then the turn type is tight
     if nodeA in [
@@ -125,32 +177,64 @@ class Map:
         return directions
 
 
+# Start Node
+START = Node("START")
+
+
 class Navigator:
     position: Node
+    orientation: AbsoluteDirection
 
-    def __init__(self):
+    def __init__(
+        self, position: Node = START, orientation: AbsoluteDirection = "north"
+    ):
         self.map = Map(start=START)
-        self.position = self.map.start
+        self.position = position
+        # Assume the robot starts facing north
+        self.orientation = orientation
 
-
-    def set_position(self, position: Node):
+    def set_position_orientation(self, position: Node, orientation: AbsoluteDirection):
         """Call this to update the Navigator's knowledge of its current position in the map"""
         self.position = position
+        self.orientation = orientation
 
     def navigate(self, target: Node):
         return self.map.route(self.position, target)
 
-    def next_move(self, target: Node) -> tuple[tuple[Direction, TurnType], Node] | None:
+    # def next_move(
+    #     self, target: Node
+    # ) -> tuple[tuple[AbsoluteDirection, TurnType], Node] | None:
+    #     """Returns the next move to make to reach the target node, and the node that this move will take you to.
+    #     Once the move is complete, set the Navigator's position to the returned node, and call this function again to get the next move."""
+    #     route = self.map.path(self.position, target)
+    #     if route is None:
+    #         return None
+    #     absolute_direction, turn_type = move_direction(route[0], route[1])
+    #     # Store the new orientation of the robot after this move
+    #     self.orientation = absolute_direction
+    #     return (absolute_direction, turn_type), route[1]
+
+    def next_move(
+        self, target: Node
+    ) -> tuple[tuple[RelativeDirection, TurnType], tuple[Node, AbsoluteDirection]] | None:
         """Returns the next move to make to reach the target node, and the node that this move will take you to.
-        Once the move is complete, set the Navigator's position to the returned node, and call this function again to get the next move."""
+        Once the move is complete, set the Navigator's position to the returned node, and call this function again to get the next move.
+        The direction is relative to the Navigator's current position."""
+        if self.position == target:
+            return None
         route = self.map.path(self.position, target)
-        return None if route is None else (move_direction(route[0], route[1]), route[1])
+        if route is None:
+            return None
+        abs_direction, turn_type = move_direction(route[0], route[1])
+        # Need robot direction at current position
+        rel_direction = absolute_to_relative(abs_direction, self.orientation)
+        # Adjust robot orientation for all moves apart from reversing
+        new_orientation = self.orientation if rel_direction == "backward" or turn_type == "rack" else abs_direction
+        return (rel_direction, turn_type), (route[1], new_orientation)
 
 
 # Graph Definition (Linking all the nodes together)
 
-# Start Node
-START = Node("START")
 # Start Edge Nodes
 
 START_WEST_EDGE = Node("START_WEST_EDGE")
@@ -242,7 +326,7 @@ RED_DEPOT_2 = Node("RED_DEPOT_2")
 
 
 # Link two nodes together in a particular direction
-def link(nodeA, nodeB, direction: Direction):
+def link(nodeA, nodeB, direction: AbsoluteDirection):
     if direction == "north":
         nodeA.north = nodeB
         nodeB.south = nodeA
