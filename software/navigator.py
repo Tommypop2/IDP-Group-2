@@ -66,6 +66,10 @@ def move_direction(nodeA: Node, nodeB: Node):
         return "east"
     elif nodeA.west == nodeB:
         return "west"
+    elif nodeA.east_rack == nodeB:
+        return "east_rack"
+    elif nodeA.west_rack == nodeB:
+        return "west_rack"
     else:
         raise ValueError(f"Nodes {nodeA} and {nodeB} are not connected.")
 
@@ -314,16 +318,16 @@ for corner, node in zip(AIL_LOWER_CORNERS, AIL_LOWER_NODES):
 # Link Rack Nodes to each other via rack_move edges
 # Rack A Lower
 for i in range(len(AIL_LOWER_NODES) - 1):
-    link(AIL_LOWER_NODES[i], AIL_LOWER_NODES[i + 1], "east_rack")
+    link(AIL_LOWER_NODES[i], AIL_LOWER_NODES[i + 1], "west_rack")
 # Rack B Lower
 for i in range(len(BIL_LOWER_NODES) - 1):
-    link(BIL_LOWER_NODES[i], BIL_LOWER_NODES[i + 1], "west_rack")
+    link(BIL_LOWER_NODES[i], BIL_LOWER_NODES[i + 1], "east_rack")
 # Rack A Upper
 for i in range(len(AIL_UPPER_NODES) - 1):
-    link(AIL_UPPER_NODES[i], AIL_UPPER_NODES[i + 1], "west_rack")
+    link(AIL_UPPER_NODES[i], AIL_UPPER_NODES[i + 1], "east_rack")
 # Rack B Upper
 for i in range(len(BIL_UPPER_NODES) - 1):
-    link(BIL_UPPER_NODES[i], BIL_UPPER_NODES[i + 1], "east_rack")
+    link(BIL_UPPER_NODES[i], BIL_UPPER_NODES[i + 1], "west_rack")
 
 # Link Depot Nodes to their respective Depot Corner Nodes
 link(RED_DEPOT_1_CORNER, RED_DEPOT_1, "east")
