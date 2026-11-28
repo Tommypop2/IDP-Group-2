@@ -336,8 +336,8 @@ link(START, START_SOUTH_EDGE, "south")
 
 # Link A Rack Lower
 
-link(START_WEST_EDGE, A_CORNER, "north")
-link(A_CORNER, RED_DEPOT_1_CORNER, "east")
+link(START_WEST_EDGE, A_CORNER, "west")
+link(A_CORNER, RED_DEPOT_1_CORNER, "north")
 link(RED_DEPOT_1_CORNER, RED_DEPOT_2_CORNER, "north")
 link(RED_DEPOT_2_CORNER, A1L_CORNER, "north")
 
@@ -370,8 +370,8 @@ link(RED_DEPOT_2_CORNER, RED_DEPOT_2, "east")
 # Link B Rack Lower
 
 link(START, START_EAST_EDGE, "east")
-link(START_EAST_EDGE, B_CORNER, "north")
-link(B_CORNER, GREEN_DEPOT_2_CORNER, "west")
+link(START_EAST_EDGE, B_CORNER, "east")
+link(B_CORNER, GREEN_DEPOT_2_CORNER, "north")
 link(GREEN_DEPOT_2_CORNER, GREEN_DEPOT_1_CORNER, "north")
 link(GREEN_DEPOT_1_CORNER, B1L_CORNER, "north")
 
