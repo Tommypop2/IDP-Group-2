@@ -128,8 +128,9 @@ class Map:
 class Navigator:
     position: Node
 
-    def __init__(self, start: Node):
-        self.map = Map(start=start)
+    def __init__(self):
+        self.map = Map(start=START)
+        self.position = self.map.start
 
     """Call this to update the Navigator's knowledge of its current position in the map"""
 
