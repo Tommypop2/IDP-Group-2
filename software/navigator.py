@@ -132,9 +132,9 @@ class Navigator:
         self.map = Map(start=START)
         self.position = self.map.start
 
-    """Call this to update the Navigator's knowledge of its current position in the map"""
 
     def set_position(self, position: Node):
+        """Call this to update the Navigator's knowledge of its current position in the map"""
         self.position = position
 
     def navigate(self, target: Node):
