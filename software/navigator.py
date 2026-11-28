@@ -57,19 +57,31 @@ class Node:
 
 
 # Direction in which two nodes are connected. These nodes must be connected
-def move_direction(nodeA: Node, nodeB: Node):
+type TurnType = Literal["standard", "tight", "rack"]
+
+
+def move_direction(nodeA: Node, nodeB: Node) -> tuple[Direction, TurnType]:
+    turn_type: TurnType = "standard"
+    # If nodeA is the corner into a depot, and nodeB is the depot, then the turn type is tight
+    if nodeA in [
+        RED_DEPOT_1_CORNER,
+        RED_DEPOT_2_CORNER,
+        GREEN_DEPOT_1_CORNER,
+        GREEN_DEPOT_2_CORNER,
+    ] and nodeB in [RED_DEPOT_1, RED_DEPOT_2, GREEN_DEPOT_1, GREEN_DEPOT_2]:
+        turn_type = "tight"
     if nodeA.north == nodeB:
-        return "north"
+        return "north", turn_type
     elif nodeA.south == nodeB:
-        return "south"
+        return "south", turn_type
     elif nodeA.east == nodeB:
-        return "east"
+        return "east", turn_type
     elif nodeA.west == nodeB:
-        return "west"
+        return "west", turn_type
     elif nodeA.east_rack == nodeB:
-        return "east_rack"
+        return "east", "rack"
     elif nodeA.west_rack == nodeB:
-        return "west_rack"
+        return "west", "rack"
     else:
         raise ValueError(f"Nodes {nodeA} and {nodeB} are not connected.")
 
