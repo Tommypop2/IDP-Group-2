@@ -131,17 +131,19 @@ class Navigator:
     def __init__(self, start: Node):
         self.map = Map(start=start)
 
+    """Call this to update the Navigator's knowledge of its current position in the map"""
+
     def set_position(self, position: Node):
         self.position = position
 
     def navigate(self, target: Node):
         return self.map.route(self.position, target)
 
-    def next_move(self, target: Node):
-        route = self.navigate(target)
-        return None if route is None else route[0]
-
-    
+    def next_move(self, target: Node) -> tuple[tuple[Direction, TurnType], Node] | None:
+        """Returns the next move to make to reach the target node, and the node that this move will take you to.
+        Once the move is complete, set the Navigator's position to the returned node, and call this function again to get the next move."""
+        route = self.map.path(self.position, target)
+        return None if route is None else (move_direction(route[0], route[1]), route[1])
 
 
 # Graph Definition (Linking all the nodes together)
@@ -238,7 +240,7 @@ RED_DEPOT_1 = Node("RED_DEPOT_1")
 RED_DEPOT_2 = Node("RED_DEPOT_2")
 
 
-# Link two nodes together doing
+# Link two nodes together in a particular direction
 def link(nodeA, nodeB, direction: Direction):
     if direction == "north":
         nodeA.north = nodeB
