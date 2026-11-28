@@ -1,7 +1,7 @@
 from typing import Literal
 from collections import deque
 
-type Direction = Literal["north", "south", "east", "west", "east_rack", "west_rack"]
+type Direction = Literal["north", "south", "east", "west", "north_rack", "south_rack"]
 
 type NodeType = Literal["rack", "depot", "corner", "terminal"]
 
@@ -17,8 +17,8 @@ class Node:
     east = None
     west = None
     # Nodes connected to this node via rack_move edges (only applicable for rack nodes). Should possibly do a class that inherits from Node that has these attributes
-    east_rack = None
-    west_rack = None
+    north_rack = None
+    south_rack = None
 
     def __init__(
         self,
@@ -27,16 +27,16 @@ class Node:
         south=None,
         east=None,
         west=None,
-        east_rack=None,
-        west_rack=None,
+        north_rack=None,
+        south_rack=None,
     ):
         self.name = name
         self.north = north
         self.south = south
         self.east = east
         self.west = west
-        self.east_rack = east_rack
-        self.west_rack = west_rack
+        self.north_rack = north_rack
+        self.south_rack = south_rack
 
     def __repr__(self):
         return f"Node({self.name})"
@@ -78,10 +78,10 @@ def move_direction(nodeA: Node, nodeB: Node) -> tuple[Direction, TurnType]:
         return "east", turn_type
     elif nodeA.west == nodeB:
         return "west", turn_type
-    elif nodeA.east_rack == nodeB:
-        return "east", "rack"
-    elif nodeA.west_rack == nodeB:
-        return "west", "rack"
+    elif nodeA.north_rack == nodeB:
+        return "north", "rack"
+    elif nodeA.south_rack == nodeB:
+        return "south", "rack"
     else:
         raise ValueError(f"Nodes {nodeA} and {nodeB} are not connected.")
 
@@ -109,7 +109,7 @@ class Map:
             for child in (
                 [node.north, node.south, node.east, node.west] + []
                 if not rack_move_edges_valid
-                else [node.east_rack, node.west_rack]
+                else [node.north_rack, node.south_rack]
             ):
                 if child is not None and child not in visited:
                     visited.add(child)
@@ -255,12 +255,12 @@ def link(nodeA, nodeB, direction: Direction):
     elif direction == "west":
         nodeA.west = nodeB
         nodeB.east = nodeA
-    elif direction == "east_rack":
-        nodeA.east_rack = nodeB
-        nodeB.west_rack = nodeA
-    elif direction == "west_rack":
-        nodeA.west_rack = nodeB
-        nodeB.east_rack = nodeA
+    elif direction == "north_rack":
+        nodeA.north_rack = nodeB
+        nodeB.south_rack = nodeA
+    elif direction == "south_rack":
+        nodeA.south_rack = nodeB
+        nodeB.north_rack = nodeA
 
 
 # Lower Rack Corner and Node Lists
@@ -352,16 +352,16 @@ for corner, node in zip(AIL_LOWER_CORNERS, AIL_LOWER_NODES):
 # Link Rack Nodes to each other via rack_move edges
 # Rack A Lower
 for i in range(len(AIL_LOWER_NODES) - 1):
-    link(AIL_LOWER_NODES[i], AIL_LOWER_NODES[i + 1], "west_rack")
+    link(AIL_LOWER_NODES[i], AIL_LOWER_NODES[i + 1], "north_rack")
 # Rack B Lower
 for i in range(len(BIL_LOWER_NODES) - 1):
-    link(BIL_LOWER_NODES[i], BIL_LOWER_NODES[i + 1], "east_rack")
+    link(BIL_LOWER_NODES[i], BIL_LOWER_NODES[i + 1], "north_rack")
 # Rack A Upper
 for i in range(len(AIL_UPPER_NODES) - 1):
-    link(AIL_UPPER_NODES[i], AIL_UPPER_NODES[i + 1], "east_rack")
+    link(AIL_UPPER_NODES[i], AIL_UPPER_NODES[i + 1], "north_rack")
 # Rack B Upper
 for i in range(len(BIL_UPPER_NODES) - 1):
-    link(BIL_UPPER_NODES[i], BIL_UPPER_NODES[i + 1], "west_rack")
+    link(BIL_UPPER_NODES[i], BIL_UPPER_NODES[i + 1], "north_rack")
 
 # Link Depot Nodes to their respective Depot Corner Nodes
 link(RED_DEPOT_1_CORNER, RED_DEPOT_1, "east")
