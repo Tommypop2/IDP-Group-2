@@ -1,7 +1,7 @@
 from typing import Literal
 from collections import deque
 
-type Direction = Literal["north", "south", "east", "west"]
+type Direction = Literal["north", "south", "east", "west", "east_rack", "west_rack"]
 
 type NodeType = Literal["rack", "depot", "corner", "terminal"]
 
@@ -82,7 +82,6 @@ class Map:
         rack_move_edges_valid = (
             start.node_type() == "rack" and end.node_type() == "rack"
         ) and (start.node_level() == end.node_level())
-
         queue = deque([(start, [start])])  # Queue of tuples (node, path)
         visited = set()
 
@@ -218,6 +217,12 @@ def link(nodeA, nodeB, direction: Direction):
     elif direction == "west":
         nodeA.west = nodeB
         nodeB.east = nodeA
+    elif direction == "east_rack":
+        nodeA.east_rack = nodeB
+        nodeB.west_rack = nodeA
+    elif direction == "west_rack":
+        nodeA.west_rack = nodeB
+        nodeB.east_rack = nodeA
 
 
 # Lower Rack Corner and Node Lists
@@ -309,16 +314,16 @@ for corner, node in zip(AIL_LOWER_CORNERS, AIL_LOWER_NODES):
 # Link Rack Nodes to each other via rack_move edges
 # Rack A Lower
 for i in range(len(AIL_LOWER_NODES) - 1):
-    link(AIL_LOWER_NODES[i], AIL_LOWER_NODES[i + 1], "east")
+    link(AIL_LOWER_NODES[i], AIL_LOWER_NODES[i + 1], "east_rack")
 # Rack B Lower
 for i in range(len(BIL_LOWER_NODES) - 1):
-    link(BIL_LOWER_NODES[i], BIL_LOWER_NODES[i + 1], "west")
+    link(BIL_LOWER_NODES[i], BIL_LOWER_NODES[i + 1], "west_rack")
 # Rack A Upper
 for i in range(len(AIL_UPPER_NODES) - 1):
-    link(AIL_UPPER_NODES[i], AIL_UPPER_NODES[i + 1], "west")
+    link(AIL_UPPER_NODES[i], AIL_UPPER_NODES[i + 1], "west_rack")
 # Rack B Upper
 for i in range(len(BIL_UPPER_NODES) - 1):
-    link(BIL_UPPER_NODES[i], BIL_UPPER_NODES[i + 1], "east")
+    link(BIL_UPPER_NODES[i], BIL_UPPER_NODES[i + 1], "east_rack")
 
 # Link Depot Nodes to their respective Depot Corner Nodes
 link(RED_DEPOT_1_CORNER, RED_DEPOT_1, "east")
