@@ -3,6 +3,7 @@ from navigator import (
     A1L_CORNER,
     A2L,
     B2L,
+    B6L,
     GREEN_DEPOT_1,
     START,
     Map,
@@ -22,12 +23,14 @@ from navigator import (
 
 # route = map.route(B2L, GREEN_DEPOT_1)
 
-navigator = Navigator(B2L, "west")
+navigator = Navigator(B6L, "west")
 
 while True:
+    # Get the next action to take
     next_move = navigator.next_move(GREEN_DEPOT_1)
     if next_move is None:
         break
+    # Perform move here
     print(next_move)
-    # Tell the navigator that we've made this move successfully
+    # Tell the navigator that we've made this move successfully (updates its internal view of our position)
     navigator.set_position_orientation(*next_move[1])

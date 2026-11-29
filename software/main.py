@@ -12,8 +12,12 @@ from gripper import Gripper
 from hall import CargoPoleSource, validate_hall_mode
 from led import LEDBlinker
 from mission_navigation import (
-    make_navigator, begin_back_out, start_leg,
-    forward_follow_before_short_turn, timed_reverse_line_follow, navigation_step,
+    begin_back_out,
+    forward_follow_before_short_turn,
+    make_navigator,
+    navigation_step,
+    start_leg,
+    timed_reverse_line_follow,
 )
 from motor import ServoMotor
 from reset_handler import ResetHandler

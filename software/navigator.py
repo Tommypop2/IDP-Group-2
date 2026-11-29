@@ -1,5 +1,5 @@
-from typing import Literal
 from collections import deque
+from typing import Literal
 
 type AbsoluteDirection = Literal[
     "north", "south", "east", "west", "north_rack", "south_rack"
@@ -109,7 +109,7 @@ class Node:
 
 
 # Direction in which two nodes are connected. These nodes must be connected
-type TurnType = Literal["standard", "tight", "rack"]
+type TurnType = Literal["standard", "tight", "rack", "270_deg"]
 
 
 def move_direction(nodeA: Node, nodeB: Node) -> tuple[AbsoluteDirection, TurnType]:
@@ -122,6 +122,9 @@ def move_direction(nodeA: Node, nodeB: Node) -> tuple[AbsoluteDirection, TurnTyp
         GREEN_DEPOT_2_CORNER,
     ] and nodeB in [RED_DEPOT_1, RED_DEPOT_2, GREEN_DEPOT_1, GREEN_DEPOT_2]:
         turn_type = "tight"
+    # Perform a 270 deg turn if we're at a X6L_CORNER node and not travelling to X6L
+    if (nodeA == B6L_CORNER and nodeB != B6L) or (nodeA == A6L_CORNER and nodeB != A6L):
+        turn_type = "270_deg"
     if nodeA.north == nodeB:
         return "north", turn_type
     elif nodeA.south == nodeB:
@@ -145,7 +148,7 @@ class Map:
         self.start = start
 
     def path(self, start: Node, end: Node):
-        # BFS implementation (acyclic graph so guaranteed to find shortest path)
+        # BFS implementation (acyclic and unweighted graph so guaranteed to find shortest path)
         # If both nodes are rack nodes, then we can use rack_move edges to move between them
         rack_move_edges_valid = (
             start.node_type() == "rack" and end.node_type() == "rack"
@@ -216,7 +219,9 @@ class Navigator:
 
     def next_move(
         self, target: Node
-    ) -> tuple[tuple[RelativeDirection, TurnType], tuple[Node, AbsoluteDirection]] | None:
+    ) -> (
+        tuple[tuple[RelativeDirection, TurnType], tuple[Node, AbsoluteDirection]] | None
+    ):
         """Returns the next move to make to reach the target node, and the node that this move will take you to.
         Once the move is complete, set the Navigator's position to the returned node, and call this function again to get the next move.
         The direction is relative to the Navigator's current position."""
@@ -229,7 +234,11 @@ class Navigator:
         # Need robot direction at current position
         rel_direction = absolute_to_relative(abs_direction, self.orientation)
         # Adjust robot orientation for all moves apart from reversing
-        new_orientation = self.orientation if rel_direction == "backward" or turn_type == "rack" else abs_direction
+        new_orientation = (
+            self.orientation
+            if rel_direction == "backward" or turn_type == "rack"
+            else abs_direction
+        )
         return (rel_direction, turn_type), (route[1], new_orientation)
 
 
