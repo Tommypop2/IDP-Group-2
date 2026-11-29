@@ -32,5 +32,5 @@ while True:
         break
     # Perform move here
     print(next_move)
-    # Tell the navigator that we've made this move successfully (updates its internal view of our position)
+    # Tell the navigator that we've made this move successfully (updates its internal view of our position and orientation)
     navigator.set_position_orientation(*next_move[1])

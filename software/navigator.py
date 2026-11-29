@@ -147,7 +147,7 @@ class Map:
     def __init__(self, start: Node):
         self.start = start
 
-    def path(self, start: Node, end: Node):
+    def path(self, start: Node, end: Node) -> list[Node] | None:
         # BFS implementation (acyclic and unweighted graph so guaranteed to find shortest path)
         # If both nodes are rack nodes, then we can use rack_move edges to move between them
         rack_move_edges_valid = (
@@ -174,7 +174,7 @@ class Map:
         path = self.path(start, end)
         if path is None:
             return None
-        directions = []
+        directions: list[tuple[AbsoluteDirection, TurnType]] = []
         for i in range(len(path) - 1):
             directions.append(move_direction(path[i], path[i + 1]))
         return directions
