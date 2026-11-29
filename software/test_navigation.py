@@ -2,6 +2,7 @@ from navigator import (
     A1L,
     A1L_CORNER,
     A2L,
+    B1L_CORNER,
     B2L,
     B6L,
     GREEN_DEPOT_1,
@@ -23,7 +24,7 @@ from navigator import (
 
 # route = map.route(B2L, GREEN_DEPOT_1)
 
-navigator = Navigator(B6L, "west")
+navigator = Navigator(B1L_CORNER, "south")
 
 while True:
     # Get the next action to take

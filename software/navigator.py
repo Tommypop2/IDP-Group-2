@@ -109,7 +109,7 @@ class Node:
 
 
 # Direction in which two nodes are connected. These nodes must be connected
-type TurnType = Literal["standard", "tight", "rack", "270_deg"]
+type TurnType = Literal["standard", "tight", "rack", "inverted"]
 
 
 def move_direction(nodeA: Node, nodeB: Node) -> tuple[AbsoluteDirection, TurnType]:
@@ -122,9 +122,11 @@ def move_direction(nodeA: Node, nodeB: Node) -> tuple[AbsoluteDirection, TurnTyp
         GREEN_DEPOT_2_CORNER,
     ] and nodeB in [RED_DEPOT_1, RED_DEPOT_2, GREEN_DEPOT_1, GREEN_DEPOT_2]:
         turn_type = "tight"
-    # Perform a 270 deg turn if we're at a X6L_CORNER node and not travelling to X6L
-    if (nodeA == B6L_CORNER and nodeB != B6L) or (nodeA == A6L_CORNER and nodeB != A6L):
-        turn_type = "270_deg"
+    # Perform an inverted (270 deg) turn if we're at any lower corner node and not travelling to a rack node
+    # Currently very vague definition that can be tightened if this gives inverted turns in places it shouldn't practically
+    # There are cases where this is incorrect, but we shouldn't hit any of these in our case
+    if (nodeA in AIL_LOWER_CORNERS and nodeB not in AIL_LOWER_NODES) or (nodeA in BIL_LOWER_CORNERS and nodeB not in BIL_LOWER_NODES):
+        turn_type = "inverted"
     if nodeA.north == nodeB:
         return "north", turn_type
     elif nodeA.south == nodeB:
@@ -335,7 +337,7 @@ RED_DEPOT_2 = Node("RED_DEPOT_2")
 
 
 # Link two nodes together in a particular direction
-def link(nodeA, nodeB, direction: AbsoluteDirection):
+def link(nodeA: Node, nodeB: Node, direction: AbsoluteDirection):
     if direction == "north":
         nodeA.north = nodeB
         nodeB.south = nodeA
