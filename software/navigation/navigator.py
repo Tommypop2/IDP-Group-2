@@ -1,5 +1,5 @@
 from collections import deque
-from typing import Literal
+from typing import Callable, Literal
 
 from navigation.graph import (
     AIL_LOWER_CORNERS,
@@ -12,6 +12,7 @@ from navigation.graph import (
     GREEN_DEPOT_1_CORNER,
     GREEN_DEPOT_2,
     GREEN_DEPOT_2_CORNER,
+    RACK_NODES,
     RED_DEPOT_1,
     RED_DEPOT_1_CORNER,
     RED_DEPOT_2,
@@ -21,6 +22,7 @@ from navigation.graph import (
     Node,
     RelativeDirection,
 )
+from sensors import LineSensorValues
 
 
 def direction_to_angle(direction: AbsoluteDirection) -> int:
@@ -235,14 +237,41 @@ class Navigator:
         self.target = self.visitation_order[0]
         self.box_polarity = None
 
+    def _get_node_reached_condition(
+        self, node: Node
+    ) -> Callable[[LineSensorValues], bool]:
+        if node in [RED_DEPOT_1, RED_DEPOT_2, GREEN_DEPOT_1, GREEN_DEPOT_2]:
+            return lambda sensor_values: (
+                sensor_values == [1, 1, 1, 1]
+            )  # Depot node reached when middle two sensors are on white
+        if node in RACK_NODES:
+            return lambda sensor_values: (
+                sensor_values == [0, 0, 0, 0]
+            )  # Rack node reached when all sensors are black (line ends)
+        return lambda sensor_values: (
+            sensor_values[0] == 1 and sensor_values[3] == 1
+        )  # Corner node reached when either of the outer sensors are on white
+
     def next_move(
         self,
     ) -> (
-        tuple[tuple[RelativeDirection, TurnType], tuple[Node, AbsoluteDirection]] | None
+        tuple[
+            tuple[RelativeDirection, TurnType],
+            tuple[Node, AbsoluteDirection],
+            Callable[[LineSensorValues], bool],
+        ]
+        | None
     ):
         if self.target is None:
             return None
-        return self.path_finder.next_move(self.target)
+        next_move = self.path_finder.next_move(self.target)
+        if next_move is None:
+            return None
+        return (
+            next_move[0],
+            next_move[1],
+            self._get_node_reached_condition(next_move[1][0]),
+        )
 
     def set_state(
         self,

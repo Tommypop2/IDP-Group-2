@@ -4,7 +4,7 @@ import config as cfg
 
 from machine import Pin
 from utime import sleep_ms, ticks_ms, ticks_diff
-
+type LineSensorValues = list[Literal[0, 1]]  # List of 4 sensor readings, each either 0 (black) or 1 (white)
 
 class LineSensors:
     def __init__(self, pins):
@@ -19,7 +19,7 @@ class LineSensors:
         self.last_log_time = ticks_ms()
         self.last_white_direction = None
 
-    def read(self):
+    def read(self) -> LineSensorValues:
         # All navigation decisions use these values without additional sensor reads.
         values: list[Literal[0,1]] = []
         for sensor in self.sensors:
