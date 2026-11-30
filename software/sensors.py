@@ -74,16 +74,20 @@ class GripperSensors:
         """Return the raw Hall ADC reading (0 to 65535), as in the Hall test."""
         return self.hall_adc.read_u16()
 
-    def _read_hall_avg(self, samples=20):
+    def _read_hall_avg(self, samples):
         total = 0
         for _ in range(samples):
             total += self.read_hall()
             sleep_ms(2)
         return total // samples
 
-    def read_pole(self):
-        """Classify a known object only when stopped close to it at pickup."""
-        delta = self._read_hall_avg() - self.hall_baseline
-        if abs(delta) > cfg.HALL_THRESHOLD:
-            return "NORTH" if delta > 0 else "SOUTH"
+    def read_pole(self, adc_value=None):
+        """Classify one ADC sample with the Hall sensor in its mounted orientation."""
+        if adc_value is None:
+            adc_value = self.read_hall()
+        delta = adc_value - self.hall_baseline
+        if delta < -cfg.HALL_THRESHOLD:
+            return "NORTH"
+        if delta > cfg.HALL_THRESHOLD:
+            return "SOUTH"
         return "DISTRACTOR"

@@ -112,11 +112,11 @@ CARGO_GREEN_LED_PIN = 17
 # Hall sensor settings from hall-effect-test/main.py.
 # GP28 = ADC2 (physical pin 34); ADC readings range from 0 to 65535.
 HALL_ADC_PIN = 28
-# At startup with no magnet nearby, automatically average 100 samples
-# to obtain the baseline. For each pickup, average 20 samples.
-# An absolute difference over 3000 ADC counts indicates a magnetic pole.
+# Average 100 readings at startup for the no-magnet baseline. At pickup
+# a single reading below baseline by more than the threshold means NORTH.
 HALL_THRESHOLD = 3000
-# Read and print the magnetic pole repeatedly for this many ms at each rack.
+HALL_SAMPLE_INTERVAL_MS = 2
+# Keep the first detected pole until the pickup window ends.
 HALL_READ_DELAY_MS = 1000
 
 # Inclusive object distance range at a junction (mm). Set both after testing.

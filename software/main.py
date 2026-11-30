@@ -66,7 +66,10 @@ def main():
             if result == "FAILED":
                 print("Level 1 stopped:", controller.error)
                 break
-            sleep_ms(20)
+            if controller.phase == "READ_HALL" and cfg.HALL_MODE == "REAL":
+                sleep_ms(cfg.HALL_SAMPLE_INTERVAL_MS)
+            else:
+                sleep_ms(20)
     finally:
         if controller is not None:
             controller.stop()

@@ -26,12 +26,15 @@ def main():
     while True:
         value = read_avg(adc)
         delta = value - baseline
-        detected = abs(delta) > THRESHOLD
-        # Sign of delta shows magnet polarity (which pole faces the sensor)
+        label = "| -"
+        if delta < -THRESHOLD:
+            label = "| MAGNET NORTH"
+        elif delta > THRESHOLD:
+            label = "| MAGNET SOUTH"
         print(
             "ADC:", value,
             "| delta:", delta,
-            f"| MAGNET {"NORTH" if delta > 0 else "SOUTH"}" if detected else "| -",
+            label,
         )
         sleep_ms(100)
 

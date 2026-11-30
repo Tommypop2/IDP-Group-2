@@ -60,7 +60,7 @@ class Controller:
         self.last_node = initial_node
         self.confirmed_moves = 0
         self.hall_started = None
-        self.hall_last_pole = None
+        self.pickup_pole = "DISTRACTOR"
 
     def start_next_move(self, reverse_clearance_ms=800, instruction=None):
         """Ask Navigator once for one move; never plan additional moves.
@@ -433,9 +433,10 @@ class Controller:
             if not self.gripper.ready_for_pickup(node.node_level()):
                 return self._fail_runtime("Wrong gripper height at " + node.name)
             self.hall_started = now
-            self.hall_last_pole = None
+            self.hall_source.pickup = node.name
+            self.pickup_pole = "DISTRACTOR"
             self.phase = "READ_HALL"
-            return "RUNNING"
+            return self._read_hall(now)
         if node_type == "depot":
             if not self.navigator.is_carrying():
                 return self._fail_runtime("Reached a depot without cargo")
@@ -447,19 +448,15 @@ class Controller:
     def _read_hall(self, now):
         node = self.next_state[0]
         if ticks_diff(now, self.hall_started) < cfg.HALL_READ_DELAY_MS:
-            if cfg.HALL_MODE != "DISABLED":
-                self.hall_source.pickup = node.name
-                self.hall_last_pole = self.hall_source.read_pole()
+            if cfg.HALL_MODE != "DISABLED" and self.pickup_pole == "DISTRACTOR":
+                self.pickup_pole = self.hall_source.read_pole()
             return "RUNNING"
 
         if cfg.HALL_MODE == "DISABLED":
             print("Hall disabled; skipped", node.name)
             return self._confirm_and_continue()
 
-        pole = self.hall_last_pole
-        if pole is None:
-            self.hall_source.pickup = node.name
-            pole = self.hall_source.read_pole()
+        pole = self.pickup_pole
         print("HALL:", node.name, pole)
         if pole == "DISTRACTOR":
             return self._confirm_and_continue()
@@ -471,7 +468,7 @@ class Controller:
         return "RUNNING"
 
     def update(self):
-        """Advance the whole robot once per 20-ms main-loop iteration.
+        """Advance the whole robot once per main-loop iteration.
 
         All routing decisions belong to Navigator; this method only dispatches
         motor motion, Hall sensing, gripper actions, and state confirmations.
@@ -488,7 +485,7 @@ class Controller:
         if self.phase == "DRIVING":
             result = self.update_motion()
             if result == "MOVE_COMPLETE":
-                return self._arrived(now)
+                return self._arrived(ticks_ms())
             if result != "MOVING":
                 return self._fail_runtime("Controller stopped: " + str(result))
             return "RUNNING"

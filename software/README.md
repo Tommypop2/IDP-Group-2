@@ -3,7 +3,7 @@
 The normal execution chain is now:
 
 ```
-main.py                              # hardware construction, 20-ms tick, cleanup
+main.py                              # hardware construction, controller loop, cleanup
     -> controller.py / Controller    # entire execution FSM
         -> navigation/navigator.py   # movement, target, rack/depot route, stop condition
         -> movement_turn.py / movement_reverse.py / straight_controller.py
@@ -25,7 +25,8 @@ unchanged, and it owns all route decisions and cargo-dependent destinations.
   `RACK_PRE_FOLLOW`, `FOLLOWING`, `AWAITING_CONFIRMATION`, `FAILED`.
 
 Call `Controller.start()` once and then call **`Controller.update()`** every
-20 ms; its result is `RUNNING`, `COMPLETE` or `FAILED`. Main is no longer
+20 ms, or about every 2 ms during a real Hall pickup window.
+Its result is `RUNNING`, `COMPLETE` or `FAILED`. Main is no longer
 responsible for hardware phases or Navigator cargo transitions.
 
 `start_next_move()` / `update_motion()` / `confirm_move()` remain available for
@@ -59,11 +60,16 @@ isolated movement testing. These return the lower-level `MOVING`,
 
 ## Hardware run
 
-Copy `software/` onto the Pico, including `navigation/` and `helper_types.py`,
+Copy `software/` onto the Pico, including `navigation/`,
 check `config.py`, start at START facing north and run `main.py`.
 `HALL_MODE = "DISABLED"` is route-only and does not test pickup/delivery;
 `SIMULATED` uses predefined pole outcomes; `REAL` reads the physical Hall.
 Keep the test table clear and supervise motor motion.
+
+For a stationary Hall check, run `test_hall_pickup.main()` from the Pico REPL.
+Keep magnets away during calibration, then present each known pole. Each window
+prints the ADC value, baseline, delta and result. NORTH lights red, SOUTH lights
+green, and DISTRACTOR turns both LEDs off.
 
 ## Host-only tests
 
