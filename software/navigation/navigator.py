@@ -273,26 +273,32 @@ class Navigator:
             self._get_node_reached_condition(next_move[1][0]),
         )
 
-    def set_state(
-        self,
-        position: Node,
-        orientation: AbsoluteDirection,
-        box_polarity: Literal["red", "green"] | None = None,
-    ):
-        # Now we've visited a node, remove from visitation order so we don't visit again
-        if position == self.target:
-            self.visitation_order.remove(position)
-        self.path_finder.set_position_orientation(position, orientation)
+    def set_box_polarity(self, box_polarity: Literal["red", "green"] | None):
+        # Do nothing if box polarity is the same as the current box polarity (don't count the same box twice)
+        if self.box == box_polarity:
+            return
         self.box = box_polarity
-
-        # If we now have a box, update the target to the appropriate depot
         if self.box is not None:
             if self.box == "red":
                 self.target = RED_DEPOT_1
             elif self.box == "green":
                 self.target = GREEN_DEPOT_1
-        else:
-            # If we don't have a box, update the target to the next node in the visitation order
+    def clear_box_polarity(self):
+        self.box = None
+        # If we don't have a box, update the target to the next node in the visitation order
+        self.target = (
+            self.visitation_order[0] if len(self.visitation_order) > 0 else None
+        )
+    def set_state(
+        self,
+        position: Node,
+        orientation: AbsoluteDirection,
+    ):
+        # Now we've visited a node, remove from visitation order so we don't visit again
+        if position == self.target:
+            self.visitation_order.remove(position)
+            # Update target to the next node in the visitation order, or None if we've visited all nodes
             self.target = (
                 self.visitation_order[0] if len(self.visitation_order) > 0 else None
             )
+        self.path_finder.set_position_orientation(position, orientation)

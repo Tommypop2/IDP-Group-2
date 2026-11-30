@@ -66,4 +66,5 @@ while True:
     #              this is passed back into the navigator in set_state() as below to tell it that we've done its move successfully
     # next_move[2] is a function that takes in sensor values and returns True if we have reached the next node, False otherwise
     # When the move is complete
-    navigator.set_state(*next_move[1], box_polarity=None)
+    navigator.set_state(*next_move[1])
+    navigator.set_box_polarity(None)  # If we have a box, set the polarity to "red" or "green" depending on the box color, otherwise set to None
