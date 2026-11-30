@@ -22,7 +22,8 @@ from navigation.graph import (
     Node,
     RelativeDirection,
 )
-from helper_types import LineSensorValues
+
+LineSensorValues = list
 
 
 def direction_to_angle(direction: AbsoluteDirection) -> int:
