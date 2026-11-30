@@ -1,4 +1,4 @@
-from navigator import (
+from navigation.graph import (
     A1L,
     A1L_CORNER,
     A2L,
@@ -7,9 +7,12 @@ from navigator import (
     B6L,
     GREEN_DEPOT_1,
     START,
+    Node,
+)
+from navigation.navigator import (
     Map,
     Navigator,
-    Node,
+    PathFinder,
     move_direction,
 )
 
@@ -24,14 +27,23 @@ from navigator import (
 
 # route = map.route(B2L, GREEN_DEPOT_1)
 
+# path_finder = PathFinder(B1L_CORNER, "south")
+
+# while True:
+#     # Get the next action to take
+#     next_move = path_finder.next_move(GREEN_DEPOT_1)
+#     if next_move is None:
+#         break
+#     # Perform move here
+#     print(next_move)
+#     # Tell the navigator that we've made this move successfully (updates its internal view of our position and orientation)
+#     path_finder.set_position_orientation(*next_move[1])
+
 navigator = Navigator(B1L_CORNER, "south")
 
 while True:
-    # Get the next action to take
-    next_move = navigator.next_move(GREEN_DEPOT_1)
+    next_move = navigator.next_move()
     if next_move is None:
         break
-    # Perform move here
     print(next_move)
-    # Tell the navigator that we've made this move successfully (updates its internal view of our position and orientation)
-    navigator.set_position_orientation(*next_move[1])
+    navigator.set_state(*next_move[1], box_polarity=None)
