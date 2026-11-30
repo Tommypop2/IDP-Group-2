@@ -34,15 +34,17 @@ def main():
         return
 
     navigator = make_navigator()
-    gripper_motor = ServoMotor(jaw_pin=cfg.JAW_SERVO_PIN)
+    jaw = ServoMotor(cfg.JAW_SERVO_PIN, cfg.JAW_TRAVEL_MS)
+    lift = ServoMotor(cfg.LIFT_SERVO_PIN, cfg.LIFT_TRAVEL_MS)
     cargo_source = CargoPoleSource()
-    gripper = Gripper(gripper_motor, cargo_source)
+    gripper = Gripper(jaw, lift)
     green_led = Pin(cfg.CARGO_GREEN_LED_PIN, Pin.OUT, value=0)
     blinker = LEDBlinker(Pin(14, Pin.OUT), 1)
 
     traversal = LevelOneTraversal()
+    rack_level = "lower"  # LevelOneTraversal visits only lower-rack pickup spurs.
     destination = traversal.next_destination()
-    phase = "DRIVING"
+    phase = "PREPARING_AT_START"
     pickup = None
     next_destination = None
     back_out_started = None
@@ -57,18 +59,18 @@ def main():
         print("ROUTE-ONLY MODE: slots visited, NOT Hall-checked; jaw stays open")
 
     try:
-        gripper.begin_open()
-        opening_at_start = True
-        start_leg(navigator, "START", destination)
+        gripper.prepare_pickup(rack_level)
 
         while True:
             now = ticks_ms()
             blinker.update(now)
-            if opening_at_start:
+            if phase == "PREPARING_AT_START":
                 result, _ = gripper.update()
-                opening_at_start = result != "COMPLETE"
+                if result == "READY":
+                    start_leg(navigator, "START", destination)
+                    phase = "DRIVING"
 
-            if phase == "DRIVING":
+            elif phase == "DRIVING":
                 result = navigation_step(navigator)
                 if result == "ARRIVED":
                     if destination == "START":
@@ -79,6 +81,10 @@ def main():
                         gripper.begin_drop()
                         phase = "DROPPING"
                     else:
+                        # Inside a rack the lift must stay at the approach height until pickup.
+                        if not gripper.ready_for_pickup(rack_level):
+                            print("Stopped at rack with incorrect pickup posture:", destination)
+                            break
                         pickup = destination
                         hall_wait_started = now
                         hall_last_pole = None
@@ -87,7 +93,7 @@ def main():
                     print("Navigation stopped:", destination, result)
                     break
 
-            elif phase == "READ_HALL" and not opening_at_start:
+            elif phase == "READ_HALL":
                 elapsed = ticks_diff(now, hall_wait_started)
                 if elapsed < cfg.HALL_READ_DELAY_MS:
                     if cfg.HALL_MODE != "DISABLED":
@@ -117,7 +123,9 @@ def main():
                         next_destination = traversal.next_destination()
                         phase = "LEAVE_SPUR"
                     else:
-                        gripper.begin_pickup(pole)
+                        if gripper.begin_pickup(pole, rack_level) != "GRIPPING":
+                            print("Pickup posture changed:", pickup)
+                            break
                         phase = "GRIPPING"
 
             elif phase in ("GRIPPING", "DROPPING"):
@@ -128,12 +136,19 @@ def main():
                         green_led.value(pole == "SOUTH")
                         next_destination = DEPOT_FOR_POLE[pole]
                         print(pickup, pole, "->", next_destination)
+                        phase = "LEAVE_SPUR"
                     else:
                         red_led.off()
                         green_led.off()
                         traversal.finish_slot(pickup, depot=destination)
                         next_destination = traversal.next_destination()
                         print("Unloaded at", destination, "->", next_destination)
+                        gripper.begin_depot_exit()
+                        phase = "RAISING_AT_DEPOT"
+
+            elif phase == "RAISING_AT_DEPOT":
+                result, _ = gripper.update()
+                if result == "COMPLETE":
                     phase = "LEAVE_SPUR"
 
             elif phase == "BACKING_OUT":
@@ -169,6 +184,10 @@ def main():
                     forward_follow_before_short_turn(navigator)
 
             if phase == "LEAVE_SPUR":
+                # Covers both a full route and the direct turn into an adjacent rack.
+                if next_destination.endswith("_PICKUP") and not gripper.ready_for_pickup(rack_level):
+                    print("Stopped before next rack; pickup posture is not ready:", next_destination)
+                    break
                 # A skipped rack moving to the *adjacent* rack already has a
                 # NEXT_BRANCH route action. Reverse for a fixed 1500 ms,
                 # follow forward for a short configurable time, then turn.
@@ -198,7 +217,10 @@ def main():
             red_led.off()
             green_led.off()
         finally:
-            gripper_motor.stop_jaw()
+            try:
+                jaw.stop()
+            finally:
+                lift.stop()
 
 
 

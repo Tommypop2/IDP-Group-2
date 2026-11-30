@@ -83,6 +83,12 @@ JAW_CLOSE_ANGLE = 135
 JAW_TRAVEL_MS = 1000
 SERVO_PWM_RELEASE_MS = 40
 
+# Lift servo: fill in the wired GPIO and the measured endpoint angles (degrees).
+LIFT_SERVO_PIN = None
+LIFT_UP_ANGLE = None
+LIFT_DOWN_ANGLE = None
+LIFT_TRAVEL_MS = 1000  # Initial full-stroke time; calibrate with the lift loaded.
+
 # VL53L0X wiring from PicoBot_Pin_Map. LEFT and RIGHT are vehicle-relative.
 LEFT_TOF_I2C = 0
 LEFT_TOF_SDA = 20

@@ -1,4 +1,4 @@
-"""PWM control for the drive motors and jaw."""
+"""PWM control for the drive motors, jaw and lift."""
 import config as cfg
 from machine import Pin, PWM
 from utime import ticks_ms, ticks_diff, sleep_ms
@@ -29,78 +29,56 @@ class Motor:
 
 
 class ServoMotor:
-    """Control the jaw servo."""
+    """Drive one 270-degree servo. Call update() on each control tick."""
 
-    # PWM duty values for 0 and 270 degrees at 50 Hz.
-    MIN_DUTY = 1638 # 0 degrees
-    MAX_DUTY = 8192 # 270 degrees
+    MIN_DUTY = 1638  # 0 degrees at 50 Hz
+    MAX_DUTY = 8192  # 270 degrees at 50 Hz
+    SETTLE_MS = 100
 
-    def __init__(self, jaw_pin):
-        self.jaw_pin = Pin(jaw_pin, Pin.OUT, value=0)
-        self.jaw_pwm = None
-        self.jaw_angle = cfg.JAW_OPEN_ANGLE  # Physical startup position, not a reading.
-        self.jaw_target = None
-        self.jaw_phase = "idle"
+    def __init__(self, pin, travel_ms):
+        self.pin = Pin(pin, Pin.OUT, value=0)
+        self.travel_ms = travel_ms
+        self.pwm = None
+        self.target_angle = None
+        self.phase = "idle"
 
-    def open_jaw(self):
-        self._request_jaw(cfg.JAW_OPEN_ANGLE)
-
-    def close_jaw(self):
-        self._request_jaw(cfg.JAW_CLOSE_ANGLE)
-
-    def _request_jaw(self, target):
-        if self.jaw_phase != "idle":
-            if target == self.jaw_target:
-                return
-            raise RuntimeError("Wait for the current jaw movement to finish")
-        self.jaw_target = target
-        self.jaw_pwm = PWM(self.jaw_pin, freq=50, duty_u16=0)
-        self.jaw_phase = "moving"
-        self.phase_started = ticks_ms()
-        self.update_jaw()
-
-    def update_jaw(self):
-        """Advance once per control tick. True means the jaw command has finished."""
-        now = ticks_ms()
-        if self.jaw_phase == "idle":
-            return True
-        elapsed = ticks_diff(now, self.phase_started)
-        if self.jaw_phase == "moving":
-            progress = min(elapsed / cfg.JAW_TRAVEL_MS, 1)
-            angle = self._eased_angle(self.jaw_angle, self.jaw_target, progress)
-            self._set_angle(self.jaw_pwm, angle)
-            if progress == 1:
-                self.jaw_angle = self.jaw_target
-                self.jaw_phase = "holding"
-                self.phase_started = now
-        elif self.jaw_phase == "holding" and elapsed >= 100:
-            self.jaw_pwm.duty_u16(0)
-            self.jaw_phase = "releasing"
-            self.phase_started = ticks_ms()
-        elif self.jaw_phase == "releasing" and elapsed >= cfg.SERVO_PWM_RELEASE_MS:
-            self._disable_jaw()
-        return self.jaw_phase == "idle"
-
-    def _disable_jaw(self):
-        self.jaw_pwm.deinit()
-        self.jaw_pin.init(Pin.OUT, value=0)
-        self.jaw_pwm = None
-        self.jaw_phase = "idle"
-
-    def stop_jaw(self):
-        """Shutdown path, including a main-loop exception mid-movement."""
-        if self.jaw_pwm is not None:
-            self.jaw_pwm.duty_u16(0)
-            sleep_ms(cfg.SERVO_PWM_RELEASE_MS)
-            self._disable_jaw()
-        self.jaw_phase = "idle"
-
-    @staticmethod
-    def _eased_angle(start, target, progress):
-        eased = progress * progress * (3 - 2 * progress)
-        return start + (target - start) * eased
-
-    def _set_angle(self, pwm, angle):
-        """Convert the target angle to a PWM duty value."""
+    def move_to(self, angle):
+        """Send the target angle immediately, then allow time for physical travel."""
+        if self.phase != "idle":
+            return
         duty = self.MIN_DUTY + (angle / 270) * (self.MAX_DUTY - self.MIN_DUTY)
-        pwm.duty_u16(int(duty))
+        self.pwm = PWM(self.pin, freq=50, duty_u16=int(duty))
+        self.target_angle = angle
+        self.phase = "moving"
+        self.phase_started = ticks_ms()
+
+    def update(self):
+        """Report completion after travel, settling and PWM release."""
+        if self.phase == "idle":
+            return True
+        elapsed = ticks_diff(ticks_ms(), self.phase_started)
+        if self.phase == "moving" and elapsed >= self.travel_ms + self.SETTLE_MS:
+            self.pwm.duty_u16(0)
+            self.phase = "releasing"
+            self.phase_started = ticks_ms()
+        elif self.phase == "releasing" and elapsed >= cfg.SERVO_PWM_RELEASE_MS:
+            self._disable_pwm()
+            self.phase = "idle"
+        return self.phase == "idle"
+
+    def at_angle(self, angle):
+        """True once the command to this angle has finished."""
+        return self.phase == "idle" and self.target_angle is not None and self.target_angle == angle
+
+    def _disable_pwm(self):
+        self.pwm.deinit()
+        self.pin.init(Pin.OUT, value=0)
+        self.pwm = None
+
+    def stop(self):
+        if self.pwm is not None:
+            self.pwm.duty_u16(0)
+            sleep_ms(cfg.SERVO_PWM_RELEASE_MS)
+            self._disable_pwm()
+        self.phase = "idle"
+        self.target_angle = None
