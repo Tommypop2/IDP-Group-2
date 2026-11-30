@@ -126,7 +126,7 @@ class Map:
         rack_move_edges_valid = (
             start.node_type() == "rack" and end.node_type() == "rack"
         ) and (start.node_level() == end.node_level())
-        queue = deque([(start, [start])], maxlen=100)  # Queue of tuples (node, path)
+        queue = deque([(start, [start])], 100)  # Queue of tuples (node, path)
         visited = set()
 
         while len(queue) > 0:
@@ -248,9 +248,8 @@ class Navigator:
             return lambda sensor_values: (
                 sensor_values == [0, 0, 0, 0]
             )  # Rack node reached when all sensors are black (line ends)
-        return lambda sensor_values: (
-            sensor_values[0] == 1 and sensor_values[3] == 1
-        )  # Corner node reached when either of the outer sensors are on white
+        # Junction/corner reached when at least three sensors see white.
+        return lambda sensor_values: sum(sensor_values) >= 3
 
     def next_move(
         self,

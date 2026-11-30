@@ -1,67 +1,75 @@
-# IDP Level 1: dynamic routes + existing simple reverse
+# IDP Group 2 — One-Move Navigator + Integrated Controller
 
-This merge uses the **25 November 2026 user-uploaded code** as the motion-control baseline. It incorporates the `routes.py` Level 1 traversal/route planner from the other `software.zip`, **without** its physical-model reverse estimator, PWM replay experiment, or distance-sensor dependency.
+The normal execution chain is now:
 
-## What is retained
-
-- Original `reverse_controller.py` **byte for byte**: on black, retain the previous wheel command; with 1–2 white sensors, call `LineFollower.update(values, reverse=True)`; at 3+ white sensors, consume the next route action; wait 100 ms before turning.
-- Original `line_follow.py` **byte for byte**: reverse P-controller and its existing overshoot correction (`REVERSE_PROPORTIONAL_GAIN`, `REVERSE_OVERSHOOT_MS`, `REVERSE_OVERSHOOT_FACTOR`). **No** `ReverseSteering` or physics observer.
-- Original IR/motor/servo/gripper/straight controller GPIO logic, speeds and timings. The uploaded turner's **normal and tight** speed pairs and 900 ms pre-drive remain unchanged.
-- One non-blocking `while True` in production `main.py`. Standalone test scripts still have their own loops but are **not imported** by main.
-
-## What is merged
-
-- `routes.py`: `route_for(origin,destination)` for Level 1, plus independent A/B rack progress in `LevelOneTraversal`.
-- `turner.py`: two additional route actions `NEXT_BRANCH_LEFT/RIGHT` and `RACK_270_LEFT/RIGHT`, reusing exactly the original tight-turn wheel-speed pair and 900 ms approach; only their minimum line-capture gates differ.
-- `main.py`: one Level 1 mission covering A1L–A6L and B1L–B6L, and visiting each pickup and (when cargo is classified) its appropriate depot. At the end, the vehicle returns to Start.
-- **No VL53L0X/ToF hardware is required** to decide which rack to visit; navigation uses the four existing IR sensors.
-
-## No Hall readings? Default is safe route-only mode
-
-In `config.py`:
-
-```python
-HALL_MODE = "DISABLED"
-SIMULATED_HALL_RESULTS = {}
+```
+main.py                              # hardware construction, 20-ms tick, cleanup
+    -> controller.py / Controller    # entire execution FSM
+        -> navigation/navigator.py   # movement, target, rack/depot route, stop condition
+        -> movement_turn.py / movement_reverse.py / straight_controller.py
+        -> line_follow.py, hall.py, gripper.py and LEDs
 ```
 
-The robot will **visit all 12 slots, leave the jaw open, and skip cargo**, without reading or inventing a Hall classification. It prints a warning. This is a **route-only trial**, not proof of completing the cargo-sorting mission. Before powering the wheels, make sure this is the behaviour you intend.
+There is **no** `mission_navigation.py` or `RobotRuntime` in the active run path.
+`old_controller.py`, `routes.py`, `turner.py`, and `reverse_controller.py` are
+kept for reference only. The supplied `navigator(4).py` is byte-for-byte
+unchanged, and it owns all route decisions and cargo-dependent destinations.
 
-For a **deliberately simulated** end-to-end mission, use:
+## Controller's two state machines
 
-```python
-HALL_MODE = "SIMULATED"
-SIMULATED_HALL_RESULTS = {"A1L": "SOUTH", "B2L": "NORTH"}
+- **Execution phase**: `IDLE` → `PREPARING` → `DRIVING` → `READ_HALL`
+  → (`GRIPPING` or next movement) → `DROPPING` → `DEPOT_EXIT_PREP` →
+  next movement. Terminal phases: `COMPLETE` and `FAILED`.
+- **Motion mode**, advanced by `update_motion()`: `IDLE`, `CROSSING`,
+  `TURNING`, `ALIGNING`, `REVERSING`, `RACK_PRE_REVERSE`,
+  `RACK_PRE_FOLLOW`, `FOLLOWING`, `AWAITING_CONFIRMATION`, `FAILED`.
+
+Call `Controller.start()` once and then call **`Controller.update()`** every
+20 ms; its result is `RUNNING`, `COMPLETE` or `FAILED`. Main is no longer
+responsible for hardware phases or Navigator cargo transitions.
+
+`start_next_move()` / `update_motion()` / `confirm_move()` remain available for
+isolated movement testing. These return the lower-level `MOVING`,
+`MOVE_COMPLETE` and `CONFIRMED` states. `test_reverse.py` uses this test API.
+
+### Cargo notifications and state confirmations
+
+- At a Rack: Controller waits for Hall sampling. Distractor/disabled Hall:
+  confirm position and continue. If a box is found, it waits for the gripper
+  to finish before confirming Rack and calling
+  `navigator.set_box_polarity("red"/"green")`.
+- At a Depot: Controller waits for gripper to lower, release and raise; then
+  calls `navigator.clear_box_polarity()` **before** `confirm_move()`, avoiding
+  the unchanged Navigator trying to remove Depot from the Rack visit list.
+- At ordinary nodes: immediately confirm the returned node/heading.
+- Every movement stops only on the Navigator-provided IR stop predicate;
+  a completed physical turn is followed by ordinary line following.
+- `next_move()` is read once per started movement (reused when starting the
+  selected motion), not twice for planning and driving.
+
+## Unchanged Navigator limitations
+
+- The supplied `Navigator.Map.path(A6L, B1L)` cannot find the cross-side path
+  using only rack-specific edges. After confirming A6L, the integrated
+  Controller reports `FAILED / NO_MOVE` and stops, **not** `COMPLETE`.
+- `next_move() == None` is ambiguous. Controller considers the run complete
+  only after Navigator has exhausted its target, at a confirmed START.
+- Real-world motor timing, line capture, stop predicates and Pico firmware
+  compatibility are not established by host-only tests.
+
+## Hardware run
+
+Copy `software/` onto the Pico, including `navigation/` and `helper_types.py`,
+check `config.py`, start at START facing north and run `main.py`.
+`HALL_MODE = "DISABLED"` is route-only and does not test pickup/delivery;
+`SIMULATED` uses predefined pole outcomes; `REAL` reads the physical Hall.
+Keep the test table clear and supervise motor motion.
+
+## Host-only tests
+
+```
+python tests/test_one_move_controller.py
+python tests/test_controller_integration.py
 ```
 
-Any rack not included in the dictionary is considered neutral for the simulation. The robot can physically attempt to close the jaw and drive to a depot based on these **fake** results. Do not mistake these for real measurements; only use when your physical test setup matches the simulation.
-
-For **real Hall readings**, set:
-
-```python
-HALL_MODE = "REAL"
-```
-
-Keep magnets away from the gripper at startup until the baseline is printed. The robot averages 100 samples for this baseline and 20 per pickup. A reading more than 3000 counts above the baseline gives `NORTH`, more than 3000 below gives `SOUTH`, and everything in between gives `DISTRACTOR`.
-
-## Starting and loading
-
-1. **Back up your current Pico files** before replacing anything.
-2. Check the uploaded `config.py` GPIO setup against the actual board. In this uploaded version: `IR_PINS = [8,9,10,11]`, left motor (4,5), right motor (7,6), jaw servo GPIO15, cargo LEDs GPIO16/17, blinker GPIO14.
-3. In VS Code / MicroPico, **Upload** the Python modules in this folder to the Pico with their exact ordinary names (`main.py`, `routes.py`, etc.). `Run` alone may not replace the Pico's files. Avoid simultaneously keeping stale versions under alternative names.
-4. Place the vehicle on the **centre Start junction, facing the ramp/north**, as in the Level 1 map. Ensure wheels and jaw have clearance for a powered test.
-5. Soft reset after upload; run `main.py`. The RUN reset handler can deliberately abort a run with a red LED; a return from `main()` in that condition is intentional.
-
-## Parameters to check on the real track
-
-Values in `config.py` retain the user-uploaded motor speeds (`REVERSE_LEFT_SPEED = REVERSE_RIGHT_SPEED = 55`, `REVERSE_PROPORTIONAL_GAIN = 40`, `STRAIGHT_MIN_MS = 65`, `TIGHT_ARC_MIN_MS = 3000`). Additional route gates are `NEXT_BRANCH_MIN_MS = 800`, `RACK_270_MIN_MS = 3000`, and `DEPOT_ENTRY_MIN_MS = 400` (matches the existing STOP-1111 tight-turn special case).
-
-The **800 ms 40/40 reverse clearance at a rack** and **1500 ms 40/50 reverse clearance at a depot** are retained from the older mission sequence. After this, the user's simple reverse controller follows the line and triggers on a 3+/4-white junction. PWM replay is **not used**, so do not add a second replay or remove the existing clearance without a physical reason.
-
-## Validation and limitations
-
-- Python syntax check passed for all project modules.
-- Checked 210 distinct route pairs for exceptions and supported action names.
-- Stubbed Pico hardware tests covered reverse-to-turn handoff, original normal/tight motor commands, Hall-mode selection and simulated traversal (12 rack visits and two test deliveries).
-- **No real-track test was performed.** Dynamic route geometry (especially neighbouring racks and 270-degree turns) and reverse exit pose must be verified on the vehicle.
-- The original single-slot `main.py` was a B1L distance-sensor test. It has been replaced here by the integrated Level 1 entry point; that old experiment is not active in this package.
+Both use fake motors/sensors and do not exercise actual hardware.

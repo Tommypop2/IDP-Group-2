@@ -20,9 +20,10 @@ BASE_RIGHT_SPEED = 70
 # Normal line following and the post-reverse short follow are unchanged.
 BRANCH_FORWARD_SPEED = 45
 # Reverse along the line also uses the same base PWM.
-REVERSE_LEFT_SPEED = 45
+REVERSE_LEFT_SPEED = 43
 REVERSE_RIGHT_SPEED = 45
 PROPORTIONAL_GAIN = 45
+BRANCH_PROPORTIONAL_GAIN = 55
 # Separate steering strength for reversing along the line.
 # Start at 40; tune on the actual robot if it oscillates.
 REVERSE_PROPORTIONAL_GAIN = 40
@@ -58,6 +59,13 @@ ARC_RIGHT_DRIVE = (90, 20.79)
 # Tuning these does not change LEFT/RIGHT, TIGHT, or RACK_270 turns.
 NEXT_BRANCH_ARC_LEFT_DRIVE = (20, 55)
 NEXT_BRANCH_ARC_RIGHT_DRIVE = (55, 20)
+
+# Rack Move finishing alignment ONLY: an opposite-direction arc after the
+# turner has captured and aligned the new line. Independent of the initial
+# Rack Move arc speeds above; both motor commands drive forward.
+RACK_POST_ALIGN_ARC_MS = 1000
+RACK_POST_ALIGN_ARC_LEFT_DRIVE = (30, 50)
+RACK_POST_ALIGN_ARC_RIGHT_DRIVE = (50, 30)
 ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
 # Minimum actual arc duration for TIGHT_LEFT/TIGHT_RIGHT, counted AFTER
 # their existing 900 ms forward approach rather than from turn start.
@@ -78,15 +86,15 @@ UNLOAD_PAUSE_MS = 2000
 
 # Jaw servo: set the GPIO pin and the two measured angles (degrees).
 JAW_SERVO_PIN = 15  # Servo 1, Pico physical pin 20
-JAW_OPEN_ANGLE = 200  # Place the jaw here before starting the robot.
+JAW_OPEN_ANGLE = 195  # Place the jaw here before starting the robot.
 JAW_CLOSE_ANGLE = 135
 JAW_TRAVEL_MS = 1000
 SERVO_PWM_RELEASE_MS = 40
 
 # Lift servo: fill in the wired GPIO and the measured endpoint angles (degrees).
 LIFT_SERVO_PIN = 13
-LIFT_UP_ANGLE = 160
-LIFT_DOWN_ANGLE = 135
+LIFT_UP_ANGLE = 180
+LIFT_DOWN_ANGLE = 150
 LIFT_TRAVEL_MS = 1000
 
 # VL53L0X wiring from PicoBot_Pin_Map. LEFT and RIGHT are vehicle-relative.
@@ -130,11 +138,14 @@ SKIPPED_RACK_REVERSE_MS = 7500
 # 0.70 scales only the base forward PWM (70 -> 49).
 # P gain, error formula and steering correction stay identical to normal follow.
 SKIPPED_RACK_FOLLOW_SPEED_SCALE = 0.6
-SKIPPED_RACK_FOLLOW_MS = 2000
+SKIPPED_RACK_FOLLOW_MS = 1000
 
 # Additional dynamic-route turn gates (the existing normal/tight gates are unchanged).
 NEXT_BRANCH_MIN_MS = 800
 RACK_270_MIN_MS = 3000
+# Maximum reverse-search time after a physical inverted (270-degree) turn.
+# This is part of that same Navigator movement, not an extra route step.
+INVERTED_REVERSE_TIMEOUT_MS = 5000
 DEPOT_ENTRY_MIN_MS = 400  # Existing immediate STOP 1111 tight-turn override.
 
 # Only applies to STOP 0000 after a NEXT_BRANCH short turn.
