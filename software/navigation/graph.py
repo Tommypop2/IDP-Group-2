@@ -2,11 +2,11 @@
 
 from typing import Literal
 
-type NodeType = Literal["rack", "depot", "corner", "terminal"]
-type AbsoluteDirection = Literal[
+NodeType = Literal["rack", "depot", "corner", "terminal"]
+AbsoluteDirection = Literal[
     "north", "south", "east", "west", "north_rack", "south_rack"
 ]
-type RelativeDirection = Literal[
+RelativeDirection = Literal[
     "forward", "backward", "left", "right", "left_rack", "right_rack"
 ]
 

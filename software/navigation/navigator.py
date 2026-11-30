@@ -78,7 +78,7 @@ class Edge:
 
 
 # Direction in which two nodes are connected. These nodes must be connected
-type TurnType = Literal["standard", "tight", "rack", "inverted"]
+TurnType = Literal["standard", "tight", "rack", "inverted"]
 
 
 def move_direction(nodeA: Node, nodeB: Node) -> tuple[AbsoluteDirection, TurnType]:
