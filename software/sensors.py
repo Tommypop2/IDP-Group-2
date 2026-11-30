@@ -1,11 +1,11 @@
 """Line sensors for navigation and distance and Hall readings for the gripper."""
-
+# from typing import Literal  # Type-only import; not needed at runtime
 import config as cfg
 
-from helper_types import LineSensorValues
 from machine import Pin
 from utime import sleep_ms, ticks_ms, ticks_diff
-
+# LineSensorValues = list[Literal[0, 1]]  # Not supported by MicroPython
+LineSensorValues = list  # Four readings: 0 (black) or 1 (white)
 
 class LineSensors:
     def __init__(self, pins):
@@ -22,7 +22,8 @@ class LineSensors:
 
     def read(self) -> LineSensorValues:
         # All navigation decisions use these values without additional sensor reads.
-        values: LineSensorValues = []
+        # values: list[Literal[0, 1]] = []  # Type-only annotation
+        values = []
         for sensor in self.sensors:
             values.append(sensor.value())
 
@@ -43,7 +44,6 @@ class LineSensors:
             self.last_log_time = now
             print("IR:", values)
         return values
-
     def bits(self):
         """Current sensor readings as a 4-bit string"""
         return "".join(str(v) for v in self.read())

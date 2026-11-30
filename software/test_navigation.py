@@ -40,9 +40,10 @@ from navigation.navigator import (
 #     path_finder.set_position_orientation(*next_move[1])
 
 navigator = Navigator(START, "north")
+# Initialise cargo via the new public API before any pickup/is_carrying call.
+navigator.clear_box_polarity()
 state = "NEXT_MOVE"
-def format_move(move):
-    return f"Move: {move[0]}, Next Node: {move[1][0].name}, Next Orientation: {move[1][1]}"
+
 # Representative main loop
 while True:
     # Call once we've reached a node to get the next move to make
@@ -51,14 +52,14 @@ while True:
     if next_move is None:
         break
     # Do next move (change state machine state to TURNING, STRAIGHT, GRAB, NEXT_MOVE)
-    print(format_move(next_move))
+
     # if next_move[0][0] == "forward":
     #     state = "STRAIGHT"
     # if state == "STRAIGHT":
     #     res = LineFollower.update()
     #     if next_move[2](sensor values):
     #         # Stop line follower because we have reached the next node
-    #         navigator.set_state(*next_move[1], box_polarity=None)
+    #         navigator.set_state(*next_move[1])
     #         next_move = navigator.next_move()
     # print(next_move)
 
@@ -68,4 +69,3 @@ while True:
     # next_move[2] is a function that takes in sensor values and returns True if we have reached the next node, False otherwise
     # When the move is complete
     navigator.set_state(*next_move[1])
-    navigator.set_box_polarity(None)  # If we have a box, set the polarity to "red" or "green" depending on the box color, otherwise set to None

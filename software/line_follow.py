@@ -32,7 +32,7 @@ class LineFollower:
         self.last_reverse_correction = 0
         self.reverse_centered_at = None
 
-    def update(self, values=None, reverse=False, forward_speed_scale=1.0, reverse_overshoot=True):
+    def update(self, values=None, reverse=False, forward_speed_scale=1.0, reverse_overshoot=True, proportional_gain=None):
 
         # White = 1, Black = 0。
         number_of_white_sensors = sum(values)  # type: ignore
@@ -82,9 +82,11 @@ class LineFollower:
         else:
             self.last_reverse_correction = 0
             self.reverse_centered_at = None
-            correction = self.proportional_gain * error
-        # Slow forward follow scales only the base PWM. Kp and the error-based
-        # steering correction are exactly the same as normal line following.
+            # Optionally use a separate forward gain for a rack branch.
+            gain = self.proportional_gain if proportional_gain is None else proportional_gain
+            correction = gain * error
+        # Forward speed scaling affects only base PWM. A caller may explicitly
+        # select a different proportional gain for the rack-branch approach.
         left_base = REVERSE_LEFT_SPEED if reverse else self.left_base_speed * forward_speed_scale
         right_base = REVERSE_RIGHT_SPEED if reverse else self.right_base_speed * forward_speed_scale
         left_speed = max(0, min(100, left_base + correction))
