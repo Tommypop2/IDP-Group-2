@@ -126,7 +126,7 @@ class Map:
         rack_move_edges_valid = (
             start.node_type() == "rack" and end.node_type() == "rack"
         ) and (start.node_level() == end.node_level())
-        queue = deque([(start, [start])])  # Queue of tuples (node, path)
+        queue = deque([(start, [start])], maxlen=100)  # Queue of tuples (node, path)
         visited = set()
 
         while len(queue) > 0:
