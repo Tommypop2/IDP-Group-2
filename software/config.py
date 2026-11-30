@@ -85,9 +85,8 @@ SERVO_PWM_RELEASE_MS = 40
 
 # Lift servo: fill in the wired GPIO and the measured endpoint angles (degrees).
 LIFT_SERVO_PIN = 13
-LIFT_UP_ANGLE = 140
-LIFT_DOWN_ANGLE = 120
-LIFT_TRAVEL_MS = 1000  # Initial full-stroke time; calibrate with the lift loaded.
+LIFT_UP_ANGLE = 160
+LIFT_DOWN_ANGLE = 135
 
 # VL53L0X wiring from PicoBot_Pin_Map. LEFT and RIGHT are vehicle-relative.
 LEFT_TOF_I2C = 0
