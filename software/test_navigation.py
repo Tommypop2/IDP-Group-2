@@ -39,11 +39,29 @@ from navigation.navigator import (
 #     # Tell the navigator that we've made this move successfully (updates its internal view of our position and orientation)
 #     path_finder.set_position_orientation(*next_move[1])
 
-navigator = Navigator(B1L_CORNER, "south")
+navigator = Navigator(START, "north")
+state = "NEXT_MOVE"
 
+next_move = navigator.next_move()
+# Representative main loop
 while True:
-    next_move = navigator.next_move()
     if next_move is None:
         break
-    print(next_move)
+    # Do next move (change state machine state to TURNING, STRAIGHT, GRAB, NEXT_MOVE)
+
+    # if next_move[0][0] == "forward":
+    #     state = "STRAIGHT"
+    # if state == "STRAIGHT":
+    #     res = LineFollower.update()
+    #     if next_move[2](sensor values):
+    #         # Stop line follower because we have reached the next node
+    #         navigator.set_state(*next_move[1], box_polarity=None)
+    #         next_move = navigator.next_move()
+    # print(next_move)
+
+    # next_move[0] is WHAT we do (right turn, left turn, etc..)
+    # next_move[1] is WHERE we are going (the next node and the orientation we will be in after the move)
+    #              this is passed back into the navigator in set_state() as below to tell it that we've done its move successfully
+    # next_move[2] is a function that takes in sensor values and returns True if we have reached the next node, False otherwise
+    # When the move is complete
     navigator.set_state(*next_move[1], box_polarity=None)
