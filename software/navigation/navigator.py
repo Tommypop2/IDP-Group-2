@@ -22,7 +22,7 @@ from navigation.graph import (
     Node,
     RelativeDirection,
 )
-from sensors import LineSensorValues
+from helper_types import LineSensorValues
 
 
 def direction_to_angle(direction: AbsoluteDirection) -> int:
@@ -235,7 +235,7 @@ class Navigator:
             + [START]
         )
         self.target = self.visitation_order[0]
-        self.box_polarity = None
+        self.box = None
 
     def _get_node_reached_condition(
         self, node: Node
@@ -283,12 +283,14 @@ class Navigator:
                 self.target = RED_DEPOT_1
             elif self.box == "green":
                 self.target = GREEN_DEPOT_1
+
     def clear_box_polarity(self):
         self.box = None
         # If we don't have a box, update the target to the next node in the visitation order
         self.target = (
             self.visitation_order[0] if len(self.visitation_order) > 0 else None
         )
+
     def set_state(
         self,
         position: Node,

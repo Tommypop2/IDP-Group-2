@@ -41,7 +41,8 @@ from navigation.navigator import (
 
 navigator = Navigator(START, "north")
 state = "NEXT_MOVE"
-
+def format_move(move):
+    return f"Move: {move[0]}, Next Node: {move[1][0].name}, Next Orientation: {move[1][1]}"
 # Representative main loop
 while True:
     # Call once we've reached a node to get the next move to make
@@ -50,7 +51,7 @@ while True:
     if next_move is None:
         break
     # Do next move (change state machine state to TURNING, STRAIGHT, GRAB, NEXT_MOVE)
-
+    print(format_move(next_move))
     # if next_move[0][0] == "forward":
     #     state = "STRAIGHT"
     # if state == "STRAIGHT":
