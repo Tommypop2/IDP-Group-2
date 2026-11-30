@@ -250,6 +250,7 @@ class Navigator:
         orientation: AbsoluteDirection,
         box_polarity: Literal["red", "green"] | None = None,
     ):
+        # Now we've visited a node, remove from visitation order so we don't visit again
         if position == self.target:
             self.visitation_order.remove(position)
         self.path_finder.set_position_orientation(position, orientation)
@@ -261,7 +262,8 @@ class Navigator:
                 self.target = RED_DEPOT_1
             elif self.box == "green":
                 self.target = GREEN_DEPOT_1
-        # If we don't have a box, update the target to the next node in the visitation
-        self.target = (
-            self.visitation_order[0] if len(self.visitation_order) > 0 else None
-        )
+        else:
+            # If we don't have a box, update the target to the next node in the visitation order
+            self.target = (
+                self.visitation_order[0] if len(self.visitation_order) > 0 else None
+            )
