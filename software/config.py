@@ -78,15 +78,15 @@ UNLOAD_PAUSE_MS = 2000
 
 # Jaw servo: set the GPIO pin and the two measured angles (degrees).
 JAW_SERVO_PIN = 15  # Servo 1, Pico physical pin 20
-JAW_OPEN_ANGLE = 185  # Place the jaw here before starting the robot.
+JAW_OPEN_ANGLE = 200  # Place the jaw here before starting the robot.
 JAW_CLOSE_ANGLE = 135
 JAW_TRAVEL_MS = 1000
 SERVO_PWM_RELEASE_MS = 40
 
 # Lift servo: fill in the wired GPIO and the measured endpoint angles (degrees).
-LIFT_SERVO_PIN = None
-LIFT_UP_ANGLE = None
-LIFT_DOWN_ANGLE = None
+LIFT_SERVO_PIN = 13
+LIFT_UP_ANGLE = 140
+LIFT_DOWN_ANGLE = 120
 LIFT_TRAVEL_MS = 1000  # Initial full-stroke time; calibrate with the lift loaded.
 
 # VL53L0X wiring from PicoBot_Pin_Map. LEFT and RIGHT are vehicle-relative.
