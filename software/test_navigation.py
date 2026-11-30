@@ -42,9 +42,11 @@ from navigation.navigator import (
 navigator = Navigator(START, "north")
 state = "NEXT_MOVE"
 
-next_move = navigator.next_move()
 # Representative main loop
 while True:
+    # Call once we've reached a node to get the next move to make
+    # This method is idempotent, provided that set_state isn't called in between calls to next_move, so it can be called multiple times if needed
+    next_move = navigator.next_move()
     if next_move is None:
         break
     # Do next move (change state machine state to TURNING, STRAIGHT, GRAB, NEXT_MOVE)
