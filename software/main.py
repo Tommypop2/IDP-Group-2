@@ -20,15 +20,15 @@ from navigation.graph import START, AbsoluteDirection
 from navigation.navigator import Navigator
 from reset_handler import ResetHandler
 from sensors import LineSensors
-
-
+from navigation.graph import A2L
+from navigation.graph import RED_DEPOT_1_CORNER
 def make_controller(
     gripper,
     hall_source,
     red_led,
     green_led,
     timer: Timer,
-    position=START,
+    position=RED_DEPOT_1_CORNER,
     orientation: AbsoluteDirection = "north",
 ):
     """Assemble hardware-dependent Controller with one shared Navigator."""
