@@ -152,3 +152,5 @@ DEPOT_ENTRY_MIN_MS = 400  # Existing immediate STOP 1111 tight-turn override.
 # Once the line has been seen again, 0000 must persist for this long.
 # Earlier/transient 0000 goes to normal line recovery instead of ARRIVED.
 NEXT_BRANCH_STOP_BLACK_MS = 180
+
+INITIAL_ROUTE_DIRECTION = "LEFT".lower()
