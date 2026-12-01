@@ -63,7 +63,7 @@ NEXT_BRANCH_ARC_RIGHT_DRIVE = (90, 25)
 # Rack Move finishing alignment ONLY: an opposite-direction arc after the
 # turner has captured and aligned the new line. Independent of the initial
 # Rack Move arc speeds above; both motor commands drive forward.
-RACK_POST_ALIGN_ARC_MS = 800
+RACK_POST_ALIGN_ARC_MS = 600
 RACK_POST_ALIGN_ARC_LEFT_DRIVE = (40, 100)
 RACK_POST_ALIGN_ARC_RIGHT_DRIVE = (100, 40)
 ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.

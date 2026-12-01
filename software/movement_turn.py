@@ -2,9 +2,10 @@
 
 Only physical manoeuvres live here. No route, node, index, or cargo state.
 Directions: left/right. Turn types: standard/tight/inverted/rack.
-A turn is FINISHED when the new line is captured and aligned; Rack Move
-also makes a configurable opposite-direction alignment arc before FINISHED. This does NOT
-mean the Navigator's destination/stop condition has been reached.
+Standard/tight/inverted turns finish after centre-line capture and alignment.
+Rack turns begin their opposite-direction post-arc as soon as the opposite outer
+sensor sees white (subject to the existing departure and minimum-turn checks).
+This does NOT mean the Navigator's destination/stop condition has been reached.
 """
 
 from utime import ticks_ms, ticks_diff
@@ -118,25 +119,32 @@ class Turner:
             self.controller._drive(*self.arc_speeds)
             if bits in self.departure_patterns:
                 self.departed = True
+            # Rack Move: start the opposite-direction post-arc as soon as
+            # the OPPOSITE outer sensor sees the new white line.
+            # Left turn -> rightmost IR; right turn -> leftmost IR.
             if (self.departed
-                    and ticks_diff(now, self.arc_started) >= self.min_arc_ms
-                    and bits in self.capture_patterns):
-                self.phase = "ALIGNING"
-                print("TURN line captured", bits)
-                return "ALIGNING"
+                    and ticks_diff(now, self.arc_started) >= self.min_arc_ms):
+                if self.turn_type == "rack":
+                    outer_white = (
+                        values[3] == 1 if self.physical_side == "left"
+                        else values[0] == 1
+                    )
+                    if outer_white:
+                        self.phase = "RACK_POST_ARC"
+                        self.rack_post_arc_started = now
+                        self.controller._drive(*self.rack_align_speeds)
+                        print("RACK outer line captured", bits,
+                              "post-arc opposite", self.physical_side,
+                              cfg.RACK_POST_ALIGN_ARC_MS, "ms")
+                        return "ALIGNING"
+                elif bits in self.capture_patterns:
+                    self.phase = "ALIGNING"
+                    print("TURN line captured", bits)
+                    return "ALIGNING"
             return "TURNING"
         if self.phase == "ALIGNING":
             self.controller._remember_side(values)
             if bits in ("0110", "1111"):
-                if self.turn_type == "rack":
-                    # Rack-only finishing motion: opposite-direction alignment
-                    # arc with its own PWM and duration settings.
-                    self.phase = "RACK_POST_ARC"
-                    self.rack_post_arc_started = now
-                    self.controller._drive(*self.rack_align_speeds)
-                    print("RACK post-arc opposite", self.physical_side,
-                          cfg.RACK_POST_ALIGN_ARC_MS, "ms")
-                    return "ALIGNING"
                 # 1111 signals line capture in the original algorithm; the
                 # outer Navigator stop condition is checked only *after* this.
                 if bits == "0110":
