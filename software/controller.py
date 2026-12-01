@@ -6,18 +6,6 @@ Navigator contract (as returned by navigation.navigator.Navigator.next_move):
     direction: forward / backward / left / right
     turn_type: standard / tight / rack / inverted
     stop_condition: callable taking four 0/1 IR readings
-
-Controller also coordinates Hall sensing, gripping, unloading and Navigator
-acknowledgements. The public start()/update() implement the full non-blocking
-mission. update_motion() is the lower-level, one-movement motor state machine.
-After a physical move ends, its destination is confirmed at the correct point
-in the pickup/drop-off workflow. Navigator remains the sole source of routes,
-stop conditions, and the next cargo-dependent destination.
-
-Movement execution never inspects routing details. The coordination layer
-uses only Navigator's public movement and cargo methods, the returned Node's
-type/level for physical handling, and Navigator.target to distinguish task
-completion from the ambiguous no-path result. Navigator code is unchanged.
 """
 
 from timer import Timer
@@ -65,11 +53,6 @@ class Controller:
 
     def start_next_move(self, reverse_clearance_ms=800, instruction=None):
         """Ask Navigator once for one move; never plan additional moves.
-
-        Reverse clearance defaults to the original rack 800 ms. A depot exit
-        can request 1500 ms, since next_move() does not describe the source.
-        Returns MOVING or NO_MOVE. NO_MOVE is not necessarily mission success:
-        Navigator also returns None if it cannot find a path.
         """
         if self.mode != "IDLE":
             raise RuntimeError("Confirm or reset the current move first")
@@ -154,16 +137,31 @@ class Controller:
                 return self._fail(result)
             if result == "FINISHED":
                 direction, turn_type = self.active_move
-                if turn_type == "inverted" and direction in ("left", "right"):
-                    # A physical 270-degree turn may overshoot the nearby
-                    # junction. Reverse on the newly captured line until the
-                    # Navigator's stop condition confirms that junction.
-                    # No clearance: this is not a rack/depot spur exit.
+                # On the depot-bound edges immediately after A1L/B1L, reversing
+                # can detect the corner we just left, not the destination.
+                # All depot routes from these rack corners share these edges.
+                source_name = (
+                    self.last_node.name if self.last_node is not None else None
+                )
+                destination_name = self.next_state[0].name
+                skip_inverted_reverse = (
+                    (source_name == "A1L_CORNER"
+                     and destination_name == "RED_DEPOT_2_CORNER")
+                    or (source_name == "B1L_CORNER"
+                        and destination_name == "GREEN_DEPOT_1_CORNER")
+                )
+                if (turn_type == "inverted"
+                        and direction in ("left", "right")
+                        and not skip_inverted_reverse):
+                    # Other physical 270-degree turns still reverse to the
+                    # nearby junction using Navigator's stop condition.
                     self.reverser.begin_to_condition(0)
                     self.phase_started_ms = now
                     self.mode = "INVERTED_REVERSE"
                     print("270 captured; reversing to junction")
                 else:
+                    if skip_inverted_reverse and turn_type == "inverted":
+                        print("270 depot exit: skip reverse at", source_name)
                     self.mode = "FOLLOWING"
                     self.lost_since = None
                     # A stop condition is meaningful only after ordinary line has
@@ -391,7 +389,7 @@ class Controller:
 
         # The controller requires an initial physical clearance to reverse
         # away from a depot; this does not influence Navigator's chosen path.
-        clearance = 1500 if self.last_node.node_type() == "depot" else 800
+        clearance = 500 if self.last_node.node_type() == "depot" else 800
         try:
             result = self.start_next_move(reverse_clearance_ms=clearance,
                                           instruction=instruction)
