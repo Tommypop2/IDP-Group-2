@@ -5,6 +5,7 @@ class Timer:
     duration: int
     remaining: int
     time_of_last_write: int
+    dev_mode: bool = False  # Set to True to disable timer countdown for development
 
     def __init__(self, duration: int, cold_boot: bool = False):
         self.duration = duration
@@ -39,4 +40,7 @@ class Timer:
         return self.__write_remaining(self.remaining)
 
     def update(self):
+        # In dev mode, we don't want to wait for the timer to run out, so just return a large number
+        if self.dev_mode:
+            return 10000000
         return self.write_remaining()

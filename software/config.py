@@ -11,17 +11,17 @@ RIGHT_PWM = 6
 IR_PINS = [8, 9, 10, 11]
 
 # Default forward command for navigation.
-BASE_SPEED = 70
+BASE_SPEED = 85
 # Separate base commands for normal line following.
-BASE_LEFT_SPEED = 70
-BASE_RIGHT_SPEED = 70
+BASE_LEFT_SPEED = 85
+BASE_RIGHT_SPEED = 85
 
 # Forward base PWM only while travelling inside an A/B rack pickup branch.
 # Normal line following and the post-reverse short follow are unchanged.
-BRANCH_FORWARD_SPEED = 45
+BRANCH_FORWARD_SPEED = 60
 # Reverse along the line also uses the same base PWM.
-REVERSE_LEFT_SPEED = 48
-REVERSE_RIGHT_SPEED = 50
+REVERSE_LEFT_SPEED = 85
+REVERSE_RIGHT_SPEED = 88
 PROPORTIONAL_GAIN = 45
 BRANCH_PROPORTIONAL_GAIN = 65
 # Separate steering strength for reversing along the line.
