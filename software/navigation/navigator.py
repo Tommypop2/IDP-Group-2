@@ -99,6 +99,8 @@ def move_direction(nodeA: Node, nodeB: Node) -> tuple[AbsoluteDirection, TurnTyp
         nodeA in BIL_LOWER_CORNERS and nodeB not in BIL_LOWER_NODES
     ):
         turn_type = "inverted"
+    if nodeA == START:
+        turn_type = "tight"
     if nodeA.north == nodeB:
         return "north", turn_type
     elif nodeA.south == nodeB:
