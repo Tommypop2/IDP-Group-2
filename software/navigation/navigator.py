@@ -1,6 +1,6 @@
 from collections import deque
 from typing import Callable, Literal
-
+import config as cfg
 from navigation.graph import (
     AIL_LOWER_CORNERS,
     AIL_LOWER_NODES,
@@ -229,11 +229,21 @@ class Navigator:
         self.path_finder = PathFinder(position, orientation)
         # Visit all lower nodes in order, then all upper nodes in order, then return to start
         self.visitation_order = (
-            AIL_LOWER_NODES
-            + BIL_LOWER_NODES
-            + AIL_UPPER_NODES
-            + BIL_UPPER_NODES
-            + [START]
+            (
+                AIL_LOWER_NODES
+                + BIL_LOWER_NODES
+                + AIL_UPPER_NODES
+                + BIL_UPPER_NODES
+                + [START]
+            )
+            if cfg.INITIAL_ROUTE_DIRECTION == "left"
+            else (
+                BIL_LOWER_NODES
+                + AIL_LOWER_NODES
+                + BIL_UPPER_NODES
+                + AIL_UPPER_NODES
+                + [START]
+            )
         )
         self.target = self.visitation_order[0]
         self.box = None
