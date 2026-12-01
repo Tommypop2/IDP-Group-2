@@ -14,6 +14,10 @@ import config as cfg
 from movement_turn import Turner
 from movement_reverse import ReverseController
 from straight_controller import StraightController
+from navigation.graph import (
+    AIL_LOWER_CORNERS, BIL_LOWER_CORNERS, A1L_CORNER, B1L_CORNER,
+    RED_DEPOT_2_CORNER, GREEN_DEPOT_1_CORNER,
+)
 
 
 class Controller:
@@ -86,6 +90,7 @@ class Controller:
         self.last_side = 0
         self.error = None
         self.phase_started_ms = None
+        self.edge_seen_ms = None
         print("MOVE", movement, "to", next_state)
         if turn_type == "rack":
             self.reverser.begin_timed(cfg.SKIPPED_RACK_REVERSE_MS)
@@ -248,6 +253,7 @@ class Controller:
     def _follow_to_stop(self, now):
         values = self.sensors.read()
         count = sum(values)
+        self._check_rack_exit(values, now)
         # Slow only the final line-following phase into a rack pickup branch.
         # This does not affect the timed forward approach before a Rack Move.
         rack_destination = self.next_state[0].node_type() == "rack"
@@ -272,6 +278,31 @@ class Controller:
             proportional_gain=(cfg.BRANCH_PROPORTIONAL_GAIN
                                if rack_destination else None),
         )
+
+    def _check_rack_exit(self, values, now):
+        """Heading south down a lower-rack corner column, the edge sensors
+        light up at every spur. If they stay dark for RACK_EXIT_NO_EDGE_MS we
+        must already be past X1L (missed spurs), so re-anchor Navigator at
+        X1L heading towards the first depot corner."""
+        node, heading = self.next_state
+        if heading != "south":
+            return
+        if node in AIL_LOWER_CORNERS:
+            corner, depot_corner = A1L_CORNER, RED_DEPOT_2_CORNER
+        elif node in BIL_LOWER_CORNERS:
+            corner, depot_corner = B1L_CORNER, GREEN_DEPOT_1_CORNER
+        else:
+            return
+        if self.edge_seen_ms is None or values[0] or values[3]:
+            self.edge_seen_ms = now
+            return
+        if ticks_diff(now, self.edge_seen_ms) < cfg.RACK_EXIT_NO_EDGE_MS:
+            return
+        print("RACK EXIT: no edges for", cfg.RACK_EXIT_NO_EDGE_MS,
+              "ms; assuming past", corner.name, "(was heading to", node.name + ")")
+        self.navigator.set_state(corner, "south")
+        self.last_node = corner
+        self.next_state = (depot_corner, "south")
 
     def _follow_or_recover(self, values, now, forward_speed_scale=1.0,
                            proportional_gain=None):

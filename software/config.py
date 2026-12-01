@@ -146,6 +146,8 @@ RACK_270_MIN_MS = 3000
 # Maximum reverse-search time after a physical inverted (270-degree) turn.
 # This is part of that same Navigator movement, not an extra route step.
 INVERTED_REVERSE_TIMEOUT_MS = 5000
+# Leaving the racks south: no edge sensor for this long means we are past X1L.
+RACK_EXIT_NO_EDGE_MS = 2000
 DEPOT_ENTRY_MIN_MS = 400  # Existing immediate STOP 1111 tight-turn override.
 
 # Only applies to STOP 0000 after a NEXT_BRANCH short turn.
