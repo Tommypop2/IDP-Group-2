@@ -48,7 +48,13 @@ class Node:
             return "depot"
         else:
             return "corner"
-
+    def node_side(self) -> Literal["A", "B"] | None:
+        if self in AIL_LOWER_NODES + AIL_UPPER_NODES + AIL_LOWER_CORNERS:
+            return "A"
+        elif self in BIL_LOWER_NODES + BIL_UPPER_NODES + BIL_LOWER_CORNERS:
+            return "B"
+        else:
+            return None
     def node_level(self) -> Literal["upper", "lower"]:
         if self in AIL_UPPER_NODES + BIL_UPPER_NODES + XIL_UPPER_CORNERS:
             return "upper"
