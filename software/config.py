@@ -20,10 +20,10 @@ BASE_RIGHT_SPEED = 70
 # Normal line following and the post-reverse short follow are unchanged.
 BRANCH_FORWARD_SPEED = 45
 # Reverse along the line also uses the same base PWM.
-REVERSE_LEFT_SPEED = 43
-REVERSE_RIGHT_SPEED = 45
+REVERSE_LEFT_SPEED = 48
+REVERSE_RIGHT_SPEED = 50
 PROPORTIONAL_GAIN = 45
-BRANCH_PROPORTIONAL_GAIN = 55
+BRANCH_PROPORTIONAL_GAIN = 65
 # Separate steering strength for reversing along the line.
 # Start at 40; tune on the actual robot if it oscillates.
 REVERSE_PROPORTIONAL_GAIN = 40
@@ -63,7 +63,7 @@ NEXT_BRANCH_ARC_RIGHT_DRIVE = (55, 20)
 # Rack Move finishing alignment ONLY: an opposite-direction arc after the
 # turner has captured and aligned the new line. Independent of the initial
 # Rack Move arc speeds above; both motor commands drive forward.
-RACK_POST_ALIGN_ARC_MS = 1000
+RACK_POST_ALIGN_ARC_MS = 1500
 RACK_POST_ALIGN_ARC_LEFT_DRIVE = (30, 50)
 RACK_POST_ALIGN_ARC_RIGHT_DRIVE = (50, 30)
 ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.
