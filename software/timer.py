@@ -5,7 +5,7 @@ class Timer:
     duration: int
     remaining: int
     time_of_last_write: int
-    dev_mode: bool = False  # Set to True to disable timer countdown for development
+    dev_mode: bool = True  # Set to True to disable timer countdown for development
 
     def __init__(self, duration: int, cold_boot: bool = False):
         self.duration = duration
