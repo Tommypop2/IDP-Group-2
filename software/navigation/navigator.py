@@ -245,7 +245,7 @@ class Navigator:
                 + [START]
             )
         )
-        self.visitation_order = [START]
+        # self.visitation_order = [START]
         self.target = self.visitation_order[0]
         self.box = None
 
