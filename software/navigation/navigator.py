@@ -126,7 +126,7 @@ class Map:
         # If both nodes are rack nodes, then we can use rack_move edges to move between them
         rack_move_edges_valid = (
             start.node_type() == "rack" and end.node_type() == "rack"
-        ) and (start.node_level() == end.node_level())
+        ) and (start.node_level() == end.node_level()) and (start.node_side() == end.node_side())
         queue = deque([(start, [start])], 100)  # Queue of tuples (node, path)
         visited = set()
 
@@ -245,6 +245,7 @@ class Navigator:
                 + [START]
             )
         )
+        self.visitation_order = [START]
         self.target = self.visitation_order[0]
         self.box = None
 
