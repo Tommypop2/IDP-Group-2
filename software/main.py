@@ -6,6 +6,7 @@ This file only assembles hardware, ticks the Controller and cleans up safely.
 """
 
 from machine import Pin
+from timer import Timer
 from utime import sleep_ms, ticks_ms
 
 import config as cfg
@@ -15,22 +16,38 @@ from hall import CargoPoleSource, validate_hall_mode
 from led import LEDBlinker
 from line_follow import LineFollower
 from motor import Motor, ServoMotor
-from navigation.graph import START
+from navigation.graph import START, AbsoluteDirection
 from navigation.navigator import Navigator
 from reset_handler import ResetHandler
 from sensors import LineSensors
 
 
-def make_controller(gripper, hall_source, red_led, green_led,
-                    position=START, orientation="north"):
+def make_controller(
+    gripper,
+    hall_source,
+    red_led,
+    green_led,
+    timer: Timer,
+    position=START,
+    orientation: AbsoluteDirection = "north",
+):
     """Assemble hardware-dependent Controller with one shared Navigator."""
     sensors = LineSensors(cfg.IR_PINS)
     left_motor = Motor(cfg.LEFT_DIR, cfg.LEFT_PWM)
     right_motor = Motor(cfg.RIGHT_DIR, cfg.RIGHT_PWM)
     follower = LineFollower(sensors, left_motor, right_motor)
     navigator = Navigator(position, orientation)
-    return Controller(sensors, follower, navigator, gripper, hall_source,
-                      red_led, green_led, initial_node=position)
+    return Controller(
+        sensors,
+        follower,
+        navigator,
+        timer,
+        gripper,
+        hall_source,
+        red_led,
+        green_led,
+        initial_node=position,
+    )
 
 
 def main():
@@ -40,7 +57,7 @@ def main():
         red_led.on()
         print("Reset hold active; motors not started")
         return
-
+    timer = Timer(5 * 60 * 1000, cold_boot=ResetHandler().is_cold_boot())
     controller = None
     jaw = None
     lift = None
@@ -51,7 +68,7 @@ def main():
         gripper = Gripper(jaw, lift)
         hall_source = CargoPoleSource()
         green_led = Pin(cfg.CARGO_GREEN_LED_PIN, Pin.OUT, value=0)
-        controller = make_controller(gripper, hall_source, red_led, green_led)
+        controller = make_controller(gripper, hall_source, red_led, green_led, timer)
         blinker = LEDBlinker(Pin(14, Pin.OUT), 1)
         print("Level 1 / Controller-coordinated, HALL_MODE:", cfg.HALL_MODE)
         if cfg.HALL_MODE == "DISABLED":

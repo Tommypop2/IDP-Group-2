@@ -304,3 +304,8 @@ class Navigator:
                 self.visitation_order[0] if len(self.visitation_order) > 0 else None
             )
         self.path_finder.set_position_orientation(position, orientation)
+
+    # Set the target to start and reset the visitation order to only include start, so we don't visit any other nodes
+    def return_to_start(self):
+        self.visitation_order = [START]
+        self.target = START

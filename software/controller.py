@@ -20,6 +20,7 @@ type/level for physical handling, and Navigator.target to distinguish task
 completion from the ambiguous no-path result. Navigator code is unchanged.
 """
 
+from timer import Timer
 from utime import ticks_ms, ticks_diff
 import config as cfg
 from movement_turn import Turner
@@ -28,7 +29,7 @@ from straight_controller import StraightController
 
 
 class Controller:
-    def __init__(self, sensors, follower, navigator, gripper=None,
+    def __init__(self, sensors, follower, navigator, timer: Timer, gripper=None,
                  hall_source=None, red_led=None, green_led=None,
                  initial_node=None):
         self.sensors = sensors
@@ -36,7 +37,7 @@ class Controller:
         self.left_motor = follower.left_motor
         self.right_motor = follower.right_motor
         self.navigator = navigator
-
+        self.timer = timer
         self.turner = Turner(self)
         self.reverser = ReverseController(self)
         self.crossing = StraightController(self)
@@ -476,6 +477,10 @@ class Controller:
         if self.phase in ("FAILED", "COMPLETE", "IDLE"):
             return self.phase
         now = ticks_ms()
+        if self.timer.update() < 30000:
+            self.phase = "DRIVING"
+            self.navigator.return_to_start()
+            return "RUNNING"
         if self.phase == "PREPARING":
             state, _ = self.gripper.update()
             if state == "READY":

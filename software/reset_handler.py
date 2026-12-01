@@ -8,6 +8,7 @@ HAD_POR = 1 << 16
 # Chip reset due to run pin being pulled low (our button)
 HAD_RUN = 1 << 18
 
+
 class ResetHandler:
     def __init__(self):
         pass
@@ -20,6 +21,10 @@ class ResetHandler:
         return (self.reset_reason_bits() & HAD_RUN) and not (
             self.reset_reason_bits() & HAD_POR
         )
+
+    def is_cold_boot(self):
+        # Checks if the reset was a power-on reset (cold boot)
+        return self.reset_reason_bits() & HAD_POR
 
     def set_run_occurred(self):
         # Set double tap bit
