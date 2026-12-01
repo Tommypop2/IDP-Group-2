@@ -87,7 +87,7 @@ class GripperSensors:
             adc_value = self.read_hall()
         delta = adc_value - self.hall_baseline
         if delta < -cfg.HALL_THRESHOLD:
-            return "NORTH"
-        if delta > cfg.HALL_THRESHOLD:
             return "SOUTH"
+        if delta > cfg.HALL_THRESHOLD:
+            return "NORTH"
         return "DISTRACTOR"

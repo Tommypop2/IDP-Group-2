@@ -25,7 +25,7 @@ unchanged, and it owns all route decisions and cargo-dependent destinations.
   `RACK_PRE_FOLLOW`, `FOLLOWING`, `AWAITING_CONFIRMATION`, `FAILED`.
 
 Call `Controller.start()` once and then call **`Controller.update()`** every
-20 ms, or about every 2 ms during a real Hall pickup window.
+20 ms, or every `HALL_SAMPLE_INTERVAL_MS` during a real Hall pickup window.
 Its result is `RUNNING`, `COMPLETE` or `FAILED`. Main is no longer
 responsible for hardware phases or Navigator cargo transitions.
 

@@ -28,9 +28,9 @@ def main():
         delta = value - baseline
         label = "| -"
         if delta < -THRESHOLD:
-            label = "| MAGNET NORTH"
-        elif delta > THRESHOLD:
             label = "| MAGNET SOUTH"
+        elif delta > THRESHOLD:
+            label = "| MAGNET NORTH"
         print(
             "ADC:", value,
             "| delta:", delta,

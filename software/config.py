@@ -113,9 +113,9 @@ CARGO_GREEN_LED_PIN = 17
 # GP28 = ADC2 (physical pin 34); ADC readings range from 0 to 65535.
 HALL_ADC_PIN = 28
 # Average 100 readings at startup for the no-magnet baseline. At pickup
-# a single reading below baseline by more than the threshold means NORTH.
+# a single reading below baseline by more than the threshold means SOUTH.
 HALL_THRESHOLD = 3000
-HALL_SAMPLE_INTERVAL_MS = 2
+HALL_SAMPLE_INTERVAL_MS = 200
 # Keep the first detected pole until the pickup window ends.
 HALL_READ_DELAY_MS = 1000
 
