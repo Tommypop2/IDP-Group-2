@@ -99,6 +99,14 @@ def move_direction(nodeA: Node, nodeB: Node) -> tuple[AbsoluteDirection, TurnTyp
         nodeA in BIL_LOWER_CORNERS and nodeB not in BIL_LOWER_NODES
     ):
         turn_type = "inverted"
+    # If we're at the top, every turn should be tight
+    if nodeA.node_level() == "upper" and nodeB.node_level() == "upper":
+        turn_type = "tight"
+    # If we're at the top and going from a rack node to corner node, the turn should be inverted
+    if (nodeA.node_level() == "upper" and nodeB.node_level() == "upper") and (
+        nodeA.node_type() == "rack" and nodeB.node_type() == "corner"
+    ):
+        turn_type = "inverted"
     if nodeA == START:
         turn_type = "tight"
     if nodeA.north == nodeB:
@@ -221,10 +229,8 @@ class Navigator:
     visitation_order: list[Node]
     target: Node | None
     box: Literal["red", "green"] | None
-    available_depots: tuple[list[Node], list[Node]] = (
-        [RED_DEPOT_1, RED_DEPOT_2],
-        [GREEN_DEPOT_1, GREEN_DEPOT_2],
-    )
+    available_red_depots: list[Node] = [RED_DEPOT_1, RED_DEPOT_2]
+    available_green_depots: list[Node] = [GREEN_DEPOT_1, GREEN_DEPOT_2]
 
     def is_carrying(self) -> bool:
         return self.box is not None
@@ -249,6 +255,8 @@ class Navigator:
                 + [START]
             )
         )
+        # TEMP ORDER FOR TESTING
+        self.visitation_order = AIL_LOWER_NODES + AIL_UPPER_NODES
         # self.visitation_order = [START]
         self.target = self.visitation_order[0]
         self.box = None
@@ -314,9 +322,13 @@ class Navigator:
         self.box = box_polarity
         if self.box is not None:
             if self.box == "red":
-                self.target = RED_DEPOT_1
+                self.target = self.available_red_depots.pop(0)
+                if len(self.available_red_depots) == 0:
+                    self.available_red_depots = [RED_DEPOT_1, RED_DEPOT_2]
             elif self.box == "green":
-                self.target = GREEN_DEPOT_1
+                self.target = self.available_green_depots.pop(0)
+                if len(self.available_green_depots) == 0:
+                    self.available_green_depots = [GREEN_DEPOT_1, GREEN_DEPOT_2]
 
     def clear_box_polarity(self):
         self.box = None

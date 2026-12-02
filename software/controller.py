@@ -8,6 +8,7 @@ Navigator contract (as returned by navigation.navigator.Navigator.next_move):
     stop_condition: callable taking four 0/1 IR readings
 """
 
+from ir_sensor import IRSensor
 from timer import Timer
 from utime import ticks_ms, ticks_diff
 import config as cfg
@@ -15,16 +16,31 @@ from movement_turn import Turner
 from movement_reverse import ReverseController
 from straight_controller import StraightController
 from navigation.graph import (
-    AIL_LOWER_CORNERS, BIL_LOWER_CORNERS, A1L_CORNER, B1L_CORNER,
-    RED_DEPOT_2_CORNER, GREEN_DEPOT_1_CORNER,
+    AIL_LOWER_CORNERS,
+    BIL_LOWER_CORNERS,
+    A1L_CORNER,
+    B1L_CORNER,
+    RED_DEPOT_2_CORNER,
+    GREEN_DEPOT_1_CORNER,
+    START_NORTH_EDGE,
 )
 
 
 class Controller:
-    def __init__(self, sensors, follower, navigator, timer: Timer, gripper=None,
-                 hall_source=None, red_led=None, green_led=None,
-                 initial_node=None):
+    def __init__(
+        self,
+        sensors,
+        follower,
+        navigator,
+        timer: Timer,
+        gripper=None,
+        hall_source=None,
+        red_led=None,
+        green_led=None,
+        initial_node=None,
+    ):
         self.sensors = sensors
+        self.ir_sensor = IRSensor(26)
         self.follower = follower
         self.left_motor = follower.left_motor
         self.right_motor = follower.right_motor
@@ -56,8 +72,7 @@ class Controller:
         self.pickup_pole = "DISTRACTOR"
 
     def start_next_move(self, reverse_clearance_ms=800, instruction=None):
-        """Ask Navigator once for one move; never plan additional moves.
-        """
+        """Ask Navigator once for one move; never plan additional moves."""
         if self.mode != "IDLE":
             raise RuntimeError("Confirm or reset the current move first")
         if instruction is None:
@@ -68,9 +83,13 @@ class Controller:
         if len(instruction) != 3:
             raise ValueError("Navigator must return (movement, next_state, stop)")
         movement, next_state, stop_condition = instruction
-        if (not isinstance(movement, tuple) or len(movement) != 2
-                or not isinstance(next_state, tuple) or len(next_state) != 2
-                or not callable(stop_condition)):
+        if (
+            not isinstance(movement, tuple)
+            or len(movement) != 2
+            or not isinstance(next_state, tuple)
+            or len(next_state) != 2
+            or not callable(stop_condition)
+        ):
             raise ValueError("Invalid Navigator movement format")
         direction, turn_type = movement
         if direction not in ("forward", "backward", "left", "right"):
@@ -221,8 +240,7 @@ class Controller:
         # This does not affect the timed forward approach before a Rack Move.
         rack_destination = self.next_state[0].node_type() == "rack"
         forward_scale = (
-            cfg.BRANCH_FORWARD_SPEED / cfg.BASE_SPEED
-            if rack_destination else 1.0
+            cfg.BRANCH_FORWARD_SPEED / cfg.BASE_SPEED if rack_destination else 1.0
         )
         if 0 < count <= 2 and not self.stop_condition(values):
             self.stop_armed = True
@@ -236,10 +254,12 @@ class Controller:
                 self._drive(cfg.BASE_LEFT_SPEED, cfg.BASE_RIGHT_SPEED)
             return "MOVING"
         return self._follow_or_recover(
-            values, now,
+            values,
+            now,
             forward_speed_scale=forward_scale,
-            proportional_gain=(cfg.BRANCH_PROPORTIONAL_GAIN
-                               if rack_destination else None),
+            proportional_gain=(
+                cfg.BRANCH_PROPORTIONAL_GAIN if rack_destination else None
+            ),
         )
 
     def _check_rack_exit(self, values, now):
@@ -261,20 +281,28 @@ class Controller:
             return
         if ticks_diff(now, self.edge_seen_ms) < cfg.RACK_EXIT_NO_EDGE_MS:
             return
-        print("RACK EXIT: no edges for", cfg.RACK_EXIT_NO_EDGE_MS,
-              "ms; assuming past", corner.name, "(was heading to", node.name + ")")
+        print(
+            "RACK EXIT: no edges for",
+            cfg.RACK_EXIT_NO_EDGE_MS,
+            "ms; assuming past",
+            corner.name,
+            "(was heading to",
+            node.name + ")",
+        )
         self.navigator.set_state(corner, "south")
         self.last_node = corner
         self.next_state = (depot_corner, "south")
 
-    def _follow_or_recover(self, values, now, forward_speed_scale=1.0,
-                           proportional_gain=None):
+    def _follow_or_recover(
+        self, values, now, forward_speed_scale=1.0, proportional_gain=None
+    ):
         count = sum(values)
         if 0 < count <= 2:
             self.lost_since = None
             self._remember_side(values)
             self.follower.update(
-                values, forward_speed_scale=forward_speed_scale,
+                values,
+                forward_speed_scale=forward_speed_scale,
                 proportional_gain=proportional_gain,
             )
             return "MOVING"
@@ -293,8 +321,7 @@ class Controller:
             self._remember_side(values)
             self.follower.update(values, forward_speed_scale=scale)
         elif count >= 3:
-            self._drive(cfg.BASE_LEFT_SPEED * scale,
-                        cfg.BASE_RIGHT_SPEED * scale)
+            self._drive(cfg.BASE_LEFT_SPEED * scale, cfg.BASE_RIGHT_SPEED * scale)
         else:
             self._search(speed_scale=scale)
 
@@ -310,8 +337,7 @@ class Controller:
         correction = cfg.ARC_ALIGN_STEP * self.last_side
         left = cfg.ARC_ALIGN_LEFT_PWM if turning else cfg.BASE_SPEED
         right = cfg.ARC_ALIGN_RIGHT_PWM if turning else cfg.BASE_SPEED
-        self._drive(left * speed_scale + correction,
-                    right * speed_scale - correction)
+        self._drive(left * speed_scale + correction, right * speed_scale - correction)
 
     def _drive(self, left, right):
         left = max(-100, min(100, left))
@@ -333,10 +359,16 @@ class Controller:
     def start(self):
         if self.phase != "IDLE":
             raise RuntimeError("Robot already started")
-        if (self.gripper is None or self.hall_source is None
-                or self.red_led is None or self.green_led is None
-                or self.last_node is None):
-            raise RuntimeError("Full mission requires gripper, Hall source, LEDs and initial Node")
+        if (
+            self.gripper is None
+            or self.hall_source is None
+            or self.red_led is None
+            or self.green_led is None
+            or self.last_node is None
+        ):
+            raise RuntimeError(
+                "Full mission requires gripper, Hall source, LEDs and initial Node"
+            )
         # The latest Navigator initialises box=None in its own constructor.
         if self.gripper.prepare_pickup("lower") != "PREPARING":
             return self._fail_runtime("Initial gripper preparation failed")
@@ -365,19 +397,24 @@ class Controller:
             # Only Navigator's exhausted task sequence plus a confirmed START
             # arrival means success. No path is NOT a successful finish.
             from navigation.graph import START
+
             if nav.target is None and self.last_node == START and self.confirmed_moves:
                 self.stop()
                 self.phase = "COMPLETE"
                 print("LEVEL 1 COMPLETE: returned to START")
                 return "COMPLETE"
-            return self._fail_runtime("Navigator returned NO_MOVE before completing route")
+            return self._fail_runtime(
+                "Navigator returned NO_MOVE before completing route"
+            )
 
         next_node = instruction[1][0]
         if next_node.node_type() == "rack" and not self.navigator.is_carrying():
             level = next_node.node_level()
             if not self.gripper.ready_for_pickup(level):
                 if self.gripper.prepare_pickup(level) != "PREPARING":
-                    return self._fail_runtime("Cannot prepare gripper for " + next_node.name)
+                    return self._fail_runtime(
+                        "Cannot prepare gripper for " + next_node.name
+                    )
                 self.phase = "PREPARING"
                 return "RUNNING"
 
@@ -385,8 +422,9 @@ class Controller:
         # away from a depot; this does not influence Navigator's chosen path.
         clearance = 500 if self.last_node.node_type() == "depot" else 800
         try:
-            result = self.start_next_move(reverse_clearance_ms=clearance,
-                                          instruction=instruction)
+            result = self.start_next_move(
+                reverse_clearance_ms=clearance, instruction=instruction
+            )
         except Exception as error:
             return self._fail_runtime("Controller.start_next_move: " + str(error))
         if result != "MOVING":
@@ -413,8 +451,7 @@ class Controller:
             return self._fail_runtime("Navigator state confirmation: " + str(error))
         self.last_node = next_node
         self.confirmed_moves += 1
-        print("CONFIRMED:", next_node.name,
-              "carrying:", self.navigator.is_carrying())
+        print("CONFIRMED:", next_node.name, "carrying:", self.navigator.is_carrying())
         return self._start_next_move()
 
     def _arrived(self, now):
@@ -435,6 +472,10 @@ class Controller:
                 return self._fail_runtime("Reached a depot without cargo")
             self.gripper.begin_drop()
             self.phase = "DROPPING"
+            return "RUNNING"
+        if node == START_NORTH_EDGE and self.next_state[1] == "north":
+            # Wait for the IR signal to determine if we can go up the ramp
+            self.phase = "WAIT_FOR_LIGHTS"
             return "RUNNING"
         return self._confirm_and_continue()
 
@@ -514,6 +555,12 @@ class Controller:
             state, _ = self.gripper.update()
             if state == "COMPLETE":
                 return self._confirm_and_continue(cargo_event="unloaded")
+            return "RUNNING"
+
+        if self.phase == "WAIT_FOR_LIGHTS":
+            # Check IR sensor
+            if self.ir_sensor.is_signal_detected():
+                return self._confirm_and_continue()
             return "RUNNING"
 
         return self._fail_runtime("Unexpected hardware phase: " + str(self.phase))
