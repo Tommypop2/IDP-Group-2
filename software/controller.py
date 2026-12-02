@@ -4,7 +4,7 @@ Navigator contract (as returned by navigation.navigator.Navigator.next_move):
     ((direction, turn_type), (next_node, new_heading), stop_condition)
 
     direction: forward / backward / left / right
-    turn_type: standard / tight / rack / inverted
+    turn_type: standard / tight / pattern_tight / rack / inverted
     stop_condition: callable taking four 0/1 IR readings
 """
 
@@ -75,7 +75,7 @@ class Controller:
         direction, turn_type = movement
         if direction not in ("forward", "backward", "left", "right"):
             raise ValueError("Unsupported direction: " + str(direction))
-        if turn_type not in ("standard", "tight", "rack", "inverted"):
+        if turn_type not in ("standard", "tight", "pattern_tight", "rack", "inverted"):
             raise ValueError("Unsupported turn type: " + str(turn_type))
         if turn_type == "rack" and direction not in ("left", "right"):
             # The current physical rack algorithm is a sideways branch turn.
@@ -141,37 +141,13 @@ class Controller:
             if result == "TURN_FAILED":
                 return self._fail(result)
             if result == "FINISHED":
-                direction, turn_type = self.active_move
-                # On the depot-bound edges immediately after A1L/B1L, reversing
-                # can detect the corner we just left, not the destination.
-                # All depot routes from these rack corners share these edges.
-                source_name = (
-                    self.last_node.name if self.last_node is not None else None
-                )
-                destination_name = self.next_state[0].name
-                skip_inverted_reverse = (
-                    (source_name == "A1L_CORNER"
-                     and destination_name == "RED_DEPOT_2_CORNER")
-                    or (source_name == "B1L_CORNER"
-                        and destination_name == "GREEN_DEPOT_1_CORNER")
-                )
-                if (turn_type == "inverted"
-                        and direction in ("left", "right")
-                        and not skip_inverted_reverse):
-                    # Other physical 270-degree turns still reverse to the
-                    # nearby junction using Navigator's stop condition.
-                    self.reverser.begin_to_condition(0)
-                    self.phase_started_ms = now
-                    self.mode = "INVERTED_REVERSE"
-                    print("270 captured; reversing to junction")
-                else:
-                    if skip_inverted_reverse and turn_type == "inverted":
-                        print("270 depot exit: skip reverse at", source_name)
-                    self.mode = "FOLLOWING"
-                    self.lost_since = None
-                    # A stop condition is meaningful only after ordinary line has
-                    # been seen following physical line capture.
-                    self.stop_armed = False
+                # All left/right turns, including Navigator's "inverted",
+                # now finish with forward line following. "inverted" uses a
+                # timed tight turn instead of the old 270-degree turn, so the
+                # 270-specific reverse to junction is no longer appropriate.
+                self.mode = "FOLLOWING"
+                self.lost_since = None
+                self.stop_armed = False
             elif result == "ALIGNING":
                 self.mode = "ALIGNING"
             return "MOVING"
@@ -184,19 +160,6 @@ class Controller:
                 self.mode = "FOLLOWING"
                 self.lost_since = None
                 self.stop_armed = False
-            return "MOVING"
-
-        if self.mode == "INVERTED_REVERSE":
-            # Keep this reverse within the same inverted movement: do not
-            # request another Navigator move or enter forward line following.
-            if ticks_diff(now, self.phase_started_ms) >= cfg.INVERTED_REVERSE_TIMEOUT_MS:
-                return self._fail("INVERTED_REVERSE_TIMEOUT")
-            result = self.reverser.update(self.stop_condition)
-            if result == "FINISHED":
-                print("270 reverse: junction reached")
-                return self._complete_move()
-            if result != "MOVING":
-                return self._fail(result)
             return "MOVING"
 
         if self.mode == "REVERSING":
