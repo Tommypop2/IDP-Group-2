@@ -256,7 +256,7 @@ class Navigator:
             )
         )
         # TEMP ORDER FOR TESTING
-        self.visitation_order = AIL_LOWER_NODES + AIL_UPPER_NODES
+        self.visitation_order = AIL_LOWER_NODES + BIL_LOWER_NODES + [START]
         # self.visitation_order = [START]
         self.target = self.visitation_order[0]
         self.box = None

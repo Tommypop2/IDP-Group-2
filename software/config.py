@@ -24,6 +24,13 @@ REVERSE_LEFT_SPEED = 85
 REVERSE_RIGHT_SPEED = 85
 PROPORTIONAL_GAIN = 45
 BRANCH_PROPORTIONAL_GAIN = 70
+# The grabber is off-centre to the right of the line sensors, so on the
+# lower B rack spurs its right edge hits the rack. While following those
+# spurs, steer towards this error instead of 0 (sensor weight units).
+# Positive = ride LEFT of the line. Anything in (0, 1.5] settles on the
+# 0110/0010 edge (~half a sensor spacing left); larger values just converge
+# faster. Keep <= 1.5 so we never ride out to 0000 (the rack-arrival stop).
+B_LOWER_BRANCH_ERROR_OFFSET = 0.75
 # Separate steering strength for reversing along the line.
 # Start at 40; tune on the actual robot if it oscillates.
 REVERSE_PROPORTIONAL_GAIN = 40
@@ -63,7 +70,7 @@ NEXT_BRANCH_ARC_RIGHT_DRIVE = (90, 25)
 # Rack Move finishing alignment ONLY: an opposite-direction arc after the
 # turner has captured and aligned the new line. Independent of the initial
 # Rack Move arc speeds above; both motor commands drive forward.
-RACK_POST_ALIGN_ARC_MS = 1000 
+RACK_POST_ALIGN_ARC_MS = 1100
 RACK_POST_ALIGN_ARC_LEFT_DRIVE = (40, 100)
 RACK_POST_ALIGN_ARC_RIGHT_DRIVE = (100, 40)
 ARC_MIN_MS = 400  # Earliest line capture, NOT a timed turn-completion command.

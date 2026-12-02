@@ -30,8 +30,8 @@ def make_controller(
     red_led,
     green_led,
     timer: Timer,
-    position=RED_DEPOT_1_CORNER,
-    #position=START,
+    # position=RED_DEPOT_1_CORNER,
+    position=START,
     orientation: AbsoluteDirection = "north",
 ):
     """Assemble hardware-dependent Controller with one shared Navigator."""

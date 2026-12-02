@@ -32,7 +32,7 @@ class LineFollower:
         self.last_reverse_correction = 0
         self.reverse_centered_at = None
 
-    def update(self, values=None, reverse=False, forward_speed_scale=1.0, reverse_overshoot=True, proportional_gain=None):
+    def update(self, values=None, reverse=False, forward_speed_scale=1.0, reverse_overshoot=True, proportional_gain=None, error_offset=0.0):
 
         # White = 1, Black = 0。
         number_of_white_sensors = sum(values)  # type: ignore
@@ -84,7 +84,9 @@ class LineFollower:
             self.reverse_centered_at = None
             # Optionally use a separate forward gain for a rack branch.
             gain = self.proportional_gain if proportional_gain is None else proportional_gain
-            correction = gain * error
+            # A positive error_offset makes the robot hold the line slightly
+            # to its right, i.e. ride left of the line (forward only).
+            correction = gain * (error - error_offset)
         # Forward speed scaling affects only base PWM. A caller may explicitly
         # select a different proportional gain for the rack-branch approach.
         left_base = REVERSE_LEFT_SPEED if reverse else self.left_base_speed * forward_speed_scale

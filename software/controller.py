@@ -18,6 +18,7 @@ from straight_controller import StraightController
 from navigation.graph import (
     AIL_LOWER_CORNERS,
     BIL_LOWER_CORNERS,
+    BIL_LOWER_NODES,
     A1L_CORNER,
     B1L_CORNER,
     RED_DEPOT_2_CORNER,
@@ -261,6 +262,12 @@ class Controller:
             proportional_gain=(
                 cfg.BRANCH_PROPORTIONAL_GAIN if rack_destination else None
             ),
+            # Off-centre grabber: ride left of the line into lower B racks.
+            error_offset=(
+                cfg.B_LOWER_BRANCH_ERROR_OFFSET
+                if self.next_state[0] in BIL_LOWER_NODES
+                else 0.0
+            ),
         )
 
     def _check_rack_exit(self, values, now):
@@ -295,7 +302,8 @@ class Controller:
         self.next_state = (depot_corner, "south")
 
     def _follow_or_recover(
-        self, values, now, forward_speed_scale=1.0, proportional_gain=None
+        self, values, now, forward_speed_scale=1.0, proportional_gain=None,
+        error_offset=0.0,
     ):
         count = sum(values)
         if 0 < count <= 2:
@@ -305,6 +313,7 @@ class Controller:
                 values,
                 forward_speed_scale=forward_speed_scale,
                 proportional_gain=proportional_gain,
+                error_offset=error_offset,
             )
             return "MOVING"
         if self.lost_since is None:
