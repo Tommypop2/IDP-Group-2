@@ -153,10 +153,20 @@ class TightTurn(BaseTurn):
 
     turn_type = "tight"
 
-    def __init__(self, controller, min_arc_ms=None):
+    def __init__(self, controller, min_arc_ms=None, is_rack=False):
         super().__init__(controller)
         self.custom_min_arc_ms = min_arc_ms
+        self.is_rack = is_rack
 
+    def begin(self, direction, skip_forward_approach=False):
+            super().begin(direction, skip_forward_approach)
+            # Update capture patterns
+            if not self.is_rack:
+                return
+            self.physical_side = self._physical_side(direction)
+            side = self.physical_side        
+            self.capture_patterns = ("1000") if side == 'right' else ("0001") 
+        
     def _needs_approach(self):
         return True
 
@@ -297,7 +307,7 @@ class Turner:
         elif turn_type == "pattern_tight":
             self.active_turn = PatternTightTurn(self.controller)
         elif turn_type == "inverted":
-            self.active_turn = TightTurn(self.controller,900)
+            self.active_turn = TightTurn(self.controller,1000, True)
         elif turn_type == "rack":
             self.active_turn = RackTurn(self.controller)
         else:
