@@ -1,4 +1,4 @@
-from utime import ticks_ms
+from utime import ticks_ms, ticks_diff
 
 
 class Timer:
@@ -11,6 +11,7 @@ class Timer:
         self.duration = duration
         self.remaining = duration
         self.time_of_last_write = ticks_ms()
+        self.last_tick = None
         # Read remaining time from flash on warm boot, in case we were reset mid-timer
         # If cold boot, write the full duration to flash (resets the timer)
         if cold_boot:
@@ -35,12 +36,20 @@ class Timer:
 
     def write_remaining(self):
         # Don't write if we've written in the last 2s
-        if ticks_ms() - self.time_of_last_write < 2000:
+        if ticks_diff(ticks_ms(), self.time_of_last_write) < 2000:
             return self.remaining
         return self.__write_remaining(self.remaining)
 
     def update(self):
+        """Count down by the time elapsed since the previous call and return
+        the remaining milliseconds. The first call only sets the baseline, so
+        time before the mission starts is not counted."""
         # In dev mode, we don't want to wait for the timer to run out, so just return a large number
         if self.dev_mode:
             return 10000000
+        now = ticks_ms()
+        if self.last_tick is not None:
+            elapsed = ticks_diff(now, self.last_tick)
+            self.remaining = max(0, self.remaining - elapsed)
+        self.last_tick = now
         return self.write_remaining()

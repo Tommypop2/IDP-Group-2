@@ -41,6 +41,7 @@ class Controller:
     ):
         self.sensors = sensors
         self.ir_sensor = IRSensor(26)
+        self.returning_home = False
         self.follower = follower
         self.left_motor = follower.left_motor
         self.right_motor = follower.right_motor
@@ -510,10 +511,12 @@ class Controller:
         if self.phase in ("FAILED", "COMPLETE", "IDLE"):
             return self.phase
         now = ticks_ms()
-        if self.timer.update() < 30000:
-            self.phase = "DRIVING"
+        if not self.returning_home and self.timer.update() < 30000:
+            # Retarget once; the current phase finishes normally and the next
+            # move Navigator plans heads for START.
+            self.returning_home = True
+            print("TIMER: under 30s left, returning to START")
             self.navigator.return_to_start()
-            return "RUNNING"
         if self.phase == "PREPARING":
             state, _ = self.gripper.update()
             if state == "READY":
@@ -559,7 +562,8 @@ class Controller:
 
         if self.phase == "WAIT_FOR_LIGHTS":
             # Check IR sensor
-            if self.ir_sensor.is_signal_detected():
+            # No point waiting to climb the ramp if we're out of time
+            if self.returning_home or self.ir_sensor.is_signal_detected():
                 return self._confirm_and_continue()
             return "RUNNING"
 
