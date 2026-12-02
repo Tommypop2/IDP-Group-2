@@ -94,7 +94,7 @@ SERVO_PWM_RELEASE_MS = 40
 # Lift servo: fill in the wired GPIO and the measured endpoint angles (degrees).
 LIFT_SERVO_PIN = 13
 LIFT_UP_ANGLE = 180
-LIFT_DOWN_ANGLE = 150
+LIFT_DOWN_ANGLE = 162
 LIFT_TRAVEL_MS = 1000
 
 # VL53L0X wiring from PicoBot_Pin_Map. LEFT and RIGHT are vehicle-relative.
@@ -107,7 +107,7 @@ RIGHT_TOF_SCL = 19
 
 # Chassis polarity indicators. GP8 is already used by the line sensors.
 CARGO_RED_LED_PIN = 16
-CARGO_GREEN_LED_PIN = 17
+CARGO_GREEN_LED_PIN = 12
 
 # Hall sensor settings from hall-effect-test/main.py.
 # GP28 = ADC2 (physical pin 34); ADC readings range from 0 to 65535.
