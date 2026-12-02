@@ -127,8 +127,10 @@ class Map:
         # BFS implementation (acyclic and unweighted graph so guaranteed to find shortest path)
         # If both nodes are rack nodes, then we can use rack_move edges to move between them
         rack_move_edges_valid = (
-            start.node_type() == "rack" and end.node_type() == "rack"
-        ) and (start.node_level() == end.node_level()) and (start.node_side() == end.node_side())
+            (start.node_type() == "rack" and end.node_type() == "rack")
+            and (start.node_level() == end.node_level())
+            and (start.node_side() == end.node_side())
+        )
         queue = deque([(start, [start])], 100)  # Queue of tuples (node, path)
         visited = set()
 
@@ -290,6 +292,25 @@ class Navigator:
         # Do nothing if box polarity is the same as the current box polarity (don't count the same box twice)
         if self.box == box_polarity:
             return
+        # Found a box in this rack so remove all nodes in this rack from the visitation order so we don't visit them again
+        # Get the rack of the current node
+        rack_side = self.path_finder.position.node_side()
+        rack_level = self.path_finder.position.node_level()
+        if rack_side is not None and rack_level is not None:
+            if rack_side == "A":
+                if rack_level == "upper":
+                    rack_nodes = AIL_UPPER_NODES
+                else:
+                    rack_nodes = AIL_LOWER_NODES
+            else:
+                if rack_level == "upper":
+                    rack_nodes = BIL_UPPER_NODES
+                else:
+                    rack_nodes = BIL_LOWER_NODES
+            # Supeerrrrrr slow code (should still be fast enough though)
+            self.visitation_order = [
+                node for node in self.visitation_order if node not in rack_nodes
+            ]
         self.box = box_polarity
         if self.box is not None:
             if self.box == "red":
